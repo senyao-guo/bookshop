@@ -117,7 +117,7 @@ int main(int argc, char *argv[])
     // A 端 ODBC 连接（Database 类需要 DSN；可用 config.ini 覆盖）
     QString dsn = QStringLiteral("test");
     QString dbUser = QStringLiteral("root");
-    QString dbPassword = qEnvironmentVariable("BOOKSHOP_ROOT_PASSWORD", "771925");
+    QString dbPassword = qEnvironmentVariable("BOOKSHOP_ROOT_PASSWORD");
     QString dbName = QStringLiteral("bookshop");
     const QString cfgPath = QCoreApplication::applicationDirPath() + QStringLiteral("/config.ini");
     if (QFile::exists(cfgPath)) {

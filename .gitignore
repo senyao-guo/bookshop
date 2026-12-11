@@ -25,3 +25,6 @@ desktop.ini
 # IDE
 .vscode/
 .idea/
+
+# 本地数据库配置（不要提交密码）
+config.ini
