@@ -2,7 +2,7 @@ USE bookshop;
 SET NAMES utf8mb4;
 
 /* ============================================================
-   v2 修复验证脚本（在全新初始化的 bookshop 库上执行）
+   v2.3 验证脚本（执行顺序：01→05，再 09→10，然后本脚本）
    ============================================================ */
 
 /* 0. 基础对象检查 */
@@ -13,7 +13,7 @@ SELECT '0 对象数量' AS step,
        (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='bookshop') AS triggers,
        (SELECT COUNT(*) FROM credit_level) AS credit_levels,
        (SELECT COUNT(*) FROM staff) AS staffs;
-/* 期望：21 表 / 8 视图 / 8 过程 / 10 触发器 / 5 等级 / 3 员工 */
+/* 期望：21 表 / 8 视图 / 19 过程 / 10 触发器 / 5 等级 / 3 员工 */
 
 /* 1. 正常发货：余额、累计消费、流水、库存、状态 */
 INSERT INTO customer(customer_id,password,name,balance,credit_level,total_buy)
@@ -166,3 +166,34 @@ SELECT '11.4 删明细后' AS step,
 
 DELETE FROM orders WHERE order_no IN ('V-O7','V-O8');
 DELETE FROM customer WHERE customer_id='vtest3';
+
+/* 12. v2.2 / v2.3 增删改过程 */
+CALL p_book_add('TEST0001','验证图书',1,10.00,5,2,NULL,NULL,'T-01','2024-01-01',@msg);
+SELECT '12.1 新增图书' AS step, @msg AS msg;
+
+CALL p_book_authors_set('TEST0001','["作者甲","作者乙"]',@msg);
+CALL p_book_keywords_set('TEST0001','["验证","数据库"]',@msg);
+CALL p_supply_upsert('TEST0001',1,8.00,5,@msg);
+SELECT '12.2 作者/关键字/供货' AS step,
+       (SELECT authors FROM v_book_info WHERE book_no='TEST0001') AS authors,
+       (SELECT keywords FROM v_book_info WHERE book_no='TEST0001') AS keywords,
+       (SELECT COUNT(*) FROM book_supplier WHERE book_no='TEST0001') AS supply_cnt;
+
+CALL p_stock_adjust('TEST0001',7,@msg);
+SELECT '12.3 盘点' AS step, @msg AS msg,
+       (SELECT stock FROM book WHERE book_no='TEST0001') AS stock;
+
+CALL p_supply_delete('TEST0001',1,@msg);
+SELECT '12.4 删除供货关系' AS step, @msg AS msg,
+       (SELECT COUNT(*) FROM book_supplier WHERE book_no='TEST0001') AS supply_cnt;
+
+CALL p_supplier_add('验证供应商','联系人','13800000000','s@x.com','验证地址',@sid);
+CALL p_supplier_update(@sid,'验证供应商2','联系人2','13900000000','s2@x.com','新地址',@msg);
+SELECT '12.5 供应商增改' AS step, @sid AS sid, @msg AS msg,
+       (SELECT supplier_name FROM supplier WHERE supplier_id=@sid) AS name;
+CALL p_supplier_delete(@sid,@msg);
+SELECT '12.6 删除供应商' AS step, @msg AS msg;
+
+CALL p_book_delete('TEST0001',@msg);
+SELECT '12.7 删除图书' AS step, @msg AS msg,
+       (SELECT COUNT(*) FROM book WHERE book_no='TEST0001') AS book_cnt;

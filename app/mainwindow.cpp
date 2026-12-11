@@ -24,6 +24,13 @@
 #include <QVariant>
 
 #include "db.h"
+#include "db/Database.h"
+#include "pages/BookPage.h"
+#include "pages/StockPage.h"
+#include "pages/ShortagePage.h"
+#include "pages/PurchasePage.h"
+#include "pages/SupplierPage.h"
+#include "pages/ResourcesPage.h"
 
 namespace {
 
@@ -67,7 +74,8 @@ QPushButton *toolButton(const QString &text, const QString &objectName)
 
 } // namespace
 
-MainWindow::MainWindow(const QString &staffName, const QString &staffRole, QWidget *parent)
+MainWindow::MainWindow(Database &aDb, const QString &staffName, const QString &staffRole,
+                       QWidget *parent)
     : QMainWindow(parent)
     , m_staffName(staffName)
     , m_staffRole(staffRole)
@@ -98,11 +106,14 @@ MainWindow::MainWindow(const QString &staffName, const QString &staffRole, QWidg
     m_nav->setCursor(Qt::PointingHandCursor);
     const QStringList items = {
         QStringLiteral("图书管理"),
+        QStringLiteral("库存管理"),
+        QStringLiteral("缺书登记"),
+        QStringLiteral("采购管理"),
+        QStringLiteral("供应商管理"),
+        QStringLiteral("基础资料"),
         QStringLiteral("客户管理"),
         QStringLiteral("订单管理"),
         QStringLiteral("发货管理"),
-        QStringLiteral("采购管理"),
-        QStringLiteral("供应商管理"),
     };
     m_nav->addItems(items);
 
@@ -118,21 +129,51 @@ MainWindow::MainWindow(const QString &staffName, const QString &staffRole, QWidg
 
     // ---- 右侧内容 ----
     m_stack = new QStackedWidget;
-    m_stack->addWidget(makeBookPage());
+    m_aBookPage = new BookPage(aDb, this);
+    m_aStockPage = new StockPage(aDb, this);
+    m_aShortagePage = new ShortagePage(aDb, this);
+    m_aPurchasePage = new PurchasePage(aDb, this);
+    m_aSupplierPage = new SupplierPage(aDb, this);
+    m_aResourcesPage = new ResourcesPage(aDb, this);
+
+    m_stack->addWidget(m_aBookPage);
+    m_stack->addWidget(m_aStockPage);
+    m_stack->addWidget(m_aShortagePage);
+    m_stack->addWidget(m_aPurchasePage);
+    m_stack->addWidget(m_aSupplierPage);
+    m_stack->addWidget(m_aResourcesPage);
     m_stack->addWidget(makeCustomerPage());
     m_stack->addWidget(makeOrderPage());
     m_stack->addWidget(makeShipmentPage());
-    m_stack->addWidget(makePurchasePage());
-    m_stack->addWidget(makeSupplierPage());
 
     root->addWidget(side);
     root->addWidget(m_stack, 1);
     setCentralWidget(central);
 
-    connect(m_nav, &QListWidget::currentRowChanged, m_stack, &QStackedWidget::setCurrentIndex);
+    connect(m_nav, &QListWidget::currentRowChanged, this, [this](int row) {
+        m_stack->setCurrentIndex(row);
+        switch (row) {
+        case 0: if (m_aBookPage) m_aBookPage->refresh(); break;
+        case 1: if (m_aStockPage) m_aStockPage->refresh(); break;
+        case 2: if (m_aShortagePage) m_aShortagePage->refresh(); break;
+        case 3: if (m_aPurchasePage) m_aPurchasePage->refresh(); break;
+        case 4: if (m_aSupplierPage) m_aSupplierPage->refresh(); break;
+        case 5: if (m_aResourcesPage) m_aResourcesPage->refresh(); break;
+        case 6: refreshCustomers(); break;
+        case 7: refreshOrders(); break;
+        case 8: refreshShipments(); break;
+        default: break;
+        }
+    });
     m_nav->setCurrentRow(0);
 
     statusBar()->showMessage(QStringLiteral("已连接 MySQL · bookshop"));
+}
+
+void MainWindow::showPage(int index)
+{
+    if (m_nav && index >= 0 && index < m_nav->count())
+        m_nav->setCurrentRow(index);
 }
 
 QTableWidget *MainWindow::createTable(const QStringList &headers)

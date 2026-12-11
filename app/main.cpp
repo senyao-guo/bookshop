@@ -1,7 +1,12 @@
 #include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QFont>
+#include <QMessageBox>
+#include <QSettings>
 #include <QTimer>
 
+#include "db/Database.h"
 #include "logindialog.h"
 #include "mainwindow.h"
 
@@ -89,6 +94,12 @@ int main(int argc, char *argv[])
         }
         #primaryBtn:hover { background: #9d4626; }
 
+        QPushButton {
+            background: #fffdf9; color: #211d18; border: 1px solid #d8cfc0;
+            border-radius: 8px; padding: 7px 16px; font-size: 13px;
+        }
+        QPushButton:hover { background: #f2ede4; }
+        QPushButton:default { background: #1f4d3a; color: #ffffff; border: none; }
         QPushButton#toolBtn {
             background: #fffdf9; color: #211d18; border: 1px solid #d8cfc0;
             border-radius: 8px; padding: 8px 18px; font-size: 13px;
@@ -103,6 +114,29 @@ int main(int argc, char *argv[])
         #hintLabel { color: #a39a8b; font-size: 11px; }
     )QSS"));
 
+    // A 端 ODBC 连接（Database 类需要 DSN；可用 config.ini 覆盖）
+    QString dsn = QStringLiteral("test");
+    QString dbUser = QStringLiteral("root");
+    QString dbPassword = qEnvironmentVariable("BOOKSHOP_ROOT_PASSWORD", "771925");
+    QString dbName = QStringLiteral("bookshop");
+    const QString cfgPath = QCoreApplication::applicationDirPath() + QStringLiteral("/config.ini");
+    if (QFile::exists(cfgPath)) {
+        QSettings cfg(cfgPath, QSettings::IniFormat);
+        dsn = cfg.value(QStringLiteral("dsn"), dsn).toString();
+        dbUser = cfg.value(QStringLiteral("user"), dbUser).toString();
+        dbPassword = cfg.value(QStringLiteral("password"), dbPassword).toString();
+        dbName = cfg.value(QStringLiteral("database"), dbName).toString();
+    }
+
+    Database aDb;
+    if (!aDb.connect(dsn.toStdString(), dbUser.toStdString(), dbPassword.toStdString(),
+                     dbName.toStdString())) {
+        QMessageBox::warning(
+            nullptr, QStringLiteral("数据库连接提示"),
+            QStringLiteral("A 端数据访问层连接失败，图书/库存/采购/供应商页面可能不可用。\n%1")
+                .arg(QString::fromStdString(aDb.lastError())));
+    }
+
     // 截图模式（用于生成文档配图，不影响正常启动）
     // bookshop.exe --shot D:\path\prefix -platform offscreen
     const QStringList args = app.arguments();
@@ -111,11 +145,15 @@ int main(int argc, char *argv[])
         const QString prefix = args.at(shotIndex + 1);
         LoginDialog login;
         login.show();
-        MainWindow window(QStringLiteral("系统管理员"), QStringLiteral("管理员"));
+        MainWindow window(aDb, QStringLiteral("系统管理员"), QStringLiteral("管理员"));
         window.show();
         QTimer::singleShot(600, &app, [&login, &window, &prefix, &app]() {
             login.grab().save(prefix + QStringLiteral("_login.png"));
-            window.grab().save(prefix + QStringLiteral("_main.png"));
+            for (int page = 0; page < 9; ++page) {
+                window.showPage(page);
+                QCoreApplication::processEvents();
+                window.grab().save(prefix + QStringLiteral("_p%1.png").arg(page));
+            }
             app.quit();
         });
         return app.exec();
@@ -125,7 +163,7 @@ int main(int argc, char *argv[])
     if (login.exec() != QDialog::Accepted)
         return 0;
 
-    MainWindow window(login.staffName(), login.staffRole());
+    MainWindow window(aDb, login.staffName(), login.staffRole());
     window.show();
     return app.exec();
 }

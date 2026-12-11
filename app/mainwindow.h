@@ -3,6 +3,13 @@
 #include <QMainWindow>
 #include <QStringList>
 
+class Database;
+class BookPage;
+class StockPage;
+class ShortagePage;
+class PurchasePage;
+class SupplierPage;
+class ResourcesPage;
 class QComboBox;
 class QStackedWidget;
 class QListWidget;
@@ -12,8 +19,10 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
-    explicit MainWindow(const QString &staffName, const QString &staffRole,
+    explicit MainWindow(Database &aDb, const QString &staffName, const QString &staffRole,
                         QWidget *parent = nullptr);
+
+    void showPage(int index);
 
 private slots:
     void refreshBooks();
@@ -54,6 +63,12 @@ private:
     QTableWidget *m_supplierTable = nullptr;
     QTableWidget *m_supplyTable = nullptr;
     QComboBox *m_supplierCombo = nullptr;
+    BookPage *m_aBookPage = nullptr;
+    StockPage *m_aStockPage = nullptr;
+    ShortagePage *m_aShortagePage = nullptr;
+    PurchasePage *m_aPurchasePage = nullptr;
+    SupplierPage *m_aSupplierPage = nullptr;
+    ResourcesPage *m_aResourcesPage = nullptr;
     QString m_staffName;
     QString m_staffRole;
 };

@@ -1,5 +1,11 @@
 # 数据库变更记录
 
+## v2.3（2026-12-11）
+
+- 合并 A 的 09_crud_procs.sql（8 个图书/库存/供应商增删改过程）
+- 合并 A 的 10_book_ext_procs.sql（作者整体设置、关键字整体设置、单条供货关系删除）
+- 存储过程总数 8 → 19；Qt 管理端接入 A 的 BookPage / StockPage / ShortagePage / PurchasePage / SupplierPage / ResourcesPage
+
 ## v2.1（2026-12-09）
 
 - 合并 A 的 3 个金额同步触发器：`trg_order_item_before_upd`、`trg_order_item_after_upd`、`trg_order_item_after_del`

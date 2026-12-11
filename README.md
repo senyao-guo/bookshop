@@ -9,10 +9,12 @@ bookshop/
 ├─ db/                  数据库脚本（A 维护）
 │  ├─ 01_schema.sql     建库建表（21 张，含 3 张新增表）
 │  ├─ 02_views.sql      视图（8 个）
-│  ├─ 03_procedures.sql 存储过程（8 个）
+│  ├─ 03_procedures.sql 核心存储过程（8 个）
 │  ├─ 04_triggers.sql   触发器（10 个）
 │  ├─ 05_seed.sql       演示数据（信用等级、员工、书目、订单等）
-│  ├─ CHANGELOG.md      v1 → v2 变更记录
+│  ├─ 09_crud_procs.sql 图书/库存/供应商增删改（8 个，A 提供）
+│  ├─ 10_book_ext_procs.sql 作者/关键字/供货关系（3 个，A 提供）
+│  ├─ CHANGELOG.md      v1 → v2.3 变更记录
 │  ├─ tests/verify_v2.sql  v2 回归验证
 │  └─ extract_sql.py    从需求 docx 抽取 SQL 的辅助脚本
 ├─ docs/
@@ -24,7 +26,8 @@ bookshop/
 │  ├─ main.cpp          入口 + 全局样式
 │  ├─ logindialog.*     登录框
 │  ├─ mainwindow.*      主窗口与各业务页
-│  ├─ db.*              ODBC 访问层（A 的接口）
+│  ├─ a/src/            A 的 ODBC 访问层（Database/Dao）与业务页
+│  ├─ db.*              B 的 QtSql 连接（登录/客户/订单/发货）
 │  ├─ build.ps1         一键构建
 │  └─ build.bat         双击构建
 └─ web/                 Flask 顾客端
@@ -44,9 +47,12 @@ mysql -uroot -p < db/02_views.sql
 mysql -uroot -p < db/03_procedures.sql
 mysql -uroot -p < db/04_triggers.sql
 mysql -uroot -p < db/05_seed.sql
+mysql -uroot -p < db/09_crud_procs.sql
+mysql -uroot -p < db/10_book_ext_procs.sql
 ```
 
-> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2 共 21 张表、8 视图、8 过程、10 触发器。
+> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2.3 共 21 张表、8 视图、19 过程、10 触发器。
+> 09/10 必须在 03 之后执行（会 DROP/CREATE 同名过程）。
 
 Web 端使用独立数据库账号 `bookshop`（仅 `bookshop.*` 权限），不要用 root 连接应用。
 
@@ -78,7 +84,7 @@ D:\dsh\bookshop\app\release\bookshop.exe
 ```
 
 员工账号：`admin` / `keeper` / `service`，密码均为 `123456`（来自 `staff` 表）。
-模块：图书（只读）、客户（资料/信用/余额）、订单（详情/取消/发货）、发货（运单号）、采购（生成/到货）、供应商（只读）。
+模块：图书（增删改/作者/关键字）、库存（入库/盘点）、缺书、采购、供应商（增删改/供货关系）、基础资料（出版社/丛书），以及客户（资料/信用/余额）、订单（详情/取消/发货）、发货（运单号）。
 详见 `docs/qt-setup.md`。
 
 ## 冒烟测试
