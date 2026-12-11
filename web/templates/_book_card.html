@@ -1,0 +1,16 @@
+<a class="book-card" href="{{ url_for('detail', book_no=book.book_no) }}">
+  <div class="cover"><span>{{ book.title[0] }}</span></div>
+  <div class="book-meta">
+    <h3 title="{{ book.title }}">{{ book.title }}</h3>
+    <p class="authors">{{ book.authors or '佚名' }}</p>
+    <p class="pub">{{ book.pub_name }}</p>
+    <div class="price-row">
+      <strong>￥{{ book.price|money }}</strong>
+      {% if book.stock and book.stock > 0 %}
+        <span class="stock ok">库存 {{ book.stock }}</span>
+      {% else %}
+        <span class="stock warn">缺货</span>
+      {% endif %}
+    </div>
+  </div>
+</a>

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}缺书登记 · 知本书店{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>缺书登记</h1>
+    <p class="muted">找不到的书、暂时缺货的书，都可以在这里登记。</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2>登记一本缺书</h2>
+    <form method="post" action="{{ url_for('shortage') }}">
+      <label>书号（已知时填写）
+        <input type="text" name="book_no" maxlength="20" placeholder="例如 9787111111113">
+      </label>
+      <label>书名
+        <input type="text" name="book_title" maxlength="120" placeholder="未知书号时必填">
+      </label>
+      <div class="form-row">
+        <label>出版社
+          <input type="text" name="pub_name" maxlength="60">
+        </label>
+        <label>数量
+          <input type="number" name="quantity" value="1" min="1" max="999">
+        </label>
+      </div>
+      <label>期望供货商（可选）
+        <select name="supplier_id">
+          <option value="">不限</option>
+          {% for s in suppliers %}
+            <option value="{{ s.supplier_id }}">{{ s.supplier_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn block" type="submit">提交登记</button>
+      {% if current_customer %}
+        <p class="muted small">登记后会记录你的账号，便于到货通知。</p>
+      {% else %}
+        <p class="muted small"><a href="{{ url_for('login', next=url_for('shortage')) }}">登录</a>后登记，便于我们答复你。</p>
+      {% endif %}
+    </form>
+  </div>
+
+  <div>
+    <h2 class="sub">最近登记</h2>
+    {% if rows %}
+    <table class="table">
+      <thead><tr><th>书名</th><th>数量</th><th>来源</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>
+            {{ r.book_title or r.book_no }}
+            {% if r.supplier_name %}<span class="muted small"> · {{ r.supplier_name }}</span>{% endif %}
+          </td>
+          <td>{{ r.quantity }}</td>
+          <td><span class="muted small">{{ r.source }}</span></td>
+          <td><span class="chip-status {{ 'muted' if r.status == '已解决' else 'warn' }}">{{ r.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">暂无登记。</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

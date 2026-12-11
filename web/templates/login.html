@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}登录 · 知本书店{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="card">
+    <h1>登录</h1>
+    <p class="muted">用网上 ID 登录，管理订单与收货信息。</p>
+    <form method="post" action="{{ url_for('login') }}">
+      <input type="hidden" name="next" value="{{ request.args.get('next','') }}">
+      <label>网上 ID
+        <input type="text" name="customer_id" required autofocus placeholder="例如 zhangwei">
+      </label>
+      <label>密码
+        <input type="password" name="password" required placeholder="至少 6 位">
+      </label>
+      <button class="btn block" type="submit">登录</button>
+    </form>
+    <p class="muted small">还没有账号？<a href="{{ url_for('register') }}">立即注册</a></p>
+    <p class="muted small">演示账号：zhangwei / lina / wangfang / liuqiang，密码均为 123456</p>
+  </div>
+</div>
+{% endblock %}

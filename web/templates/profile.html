@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}个人资料 · 知本书店{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>个人资料</h1>
+    <p class="muted">维护联系方式，必要时修改登录密码。</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2>账户信息</h2>
+    <p class="muted">网上 ID：{{ customer.customer_id }}</p>
+    <p class="muted">余额：￥{{ customer.balance|money }}</p>
+    <p class="muted">信用等级：{{ customer.credit_level }} 级</p>
+    <p class="muted">注册时间：{{ customer.reg_date|dt }}</p>
+  </div>
+
+  <div class="card">
+    <h2>修改资料</h2>
+    <form method="post" action="{{ url_for('profile') }}">
+      <label>姓名 *
+        <input type="text" name="name" value="{{ customer.name }}" required maxlength="40">
+      </label>
+      <label>地址
+        <input type="text" name="address" value="{{ customer.address or '' }}" maxlength="150">
+      </label>
+      <div class="form-row">
+        <label>电话
+          <input type="text" name="phone" value="{{ customer.phone or '' }}" maxlength="20">
+        </label>
+        <label>邮箱
+          <input type="email" name="email" value="{{ customer.email or '' }}" maxlength="60">
+        </label>
+      </div>
+
+      <h3 class="sub">修改密码（可选）</h3>
+      <label>当前密码
+        <input type="password" name="old_password">
+      </label>
+      <div class="form-row">
+        <label>新密码
+          <input type="password" name="new_password" minlength="6">
+        </label>
+        <label>确认新密码
+          <input type="password" name="confirm_password" minlength="6">
+        </label>
+      </div>
+
+      <button class="btn block" type="submit">保存修改</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

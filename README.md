@@ -1,0 +1,105 @@
+# 网上书店管理系统（数据库系统原理课程设计）
+
+两人小组项目：Qt Widgets C/S 管理端 + Flask Web 顾客端 + MySQL 8.0。
+
+## 目录
+
+```
+bookshop/
+├─ db/                  数据库脚本（A 维护）
+│  ├─ 01_schema.sql     建库建表（21 张，含 3 张新增表）
+│  ├─ 02_views.sql      视图（8 个）
+│  ├─ 03_procedures.sql 存储过程（8 个）
+│  ├─ 04_triggers.sql   触发器（10 个）
+│  ├─ 05_seed.sql       演示数据（信用等级、员工、书目、订单等）
+│  ├─ CHANGELOG.md      v1 → v2 变更记录
+│  ├─ tests/verify_v2.sql  v2 回归验证
+│  └─ extract_sql.py    从需求 docx 抽取 SQL 的辅助脚本
+├─ docs/
+│  ├─ db-contract.md    前后端接口契约（冻结）
+│  ├─ qt-setup.md       Qt 安装与构建说明
+│  └─ screenshots/      页面截图
+├─ app/                 Qt Widgets 管理端
+│  ├─ bookshop.pro      工程文件
+│  ├─ main.cpp          入口 + 全局样式
+│  ├─ logindialog.*     登录框
+│  ├─ mainwindow.*      主窗口与各业务页
+│  ├─ db.*              ODBC 访问层（A 的接口）
+│  ├─ build.ps1         一键构建
+│  └─ build.bat         双击构建
+└─ web/                 Flask 顾客端
+   ├─ app.py            路由
+   ├─ db.py             数据访问层（SQL 集中在此）
+   ├─ templates/
+   ├─ static/style.css
+   ├─ smoke_test.py     冒烟测试
+   └─ .venv/            Python 虚拟环境
+```
+
+## 数据库初始化（MySQL 8.0.13+）
+
+```powershell
+mysql -uroot -p < db/01_schema.sql
+mysql -uroot -p < db/02_views.sql
+mysql -uroot -p < db/03_procedures.sql
+mysql -uroot -p < db/04_triggers.sql
+mysql -uroot -p < db/05_seed.sql
+```
+
+> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2 共 21 张表、8 视图、8 过程、10 触发器。
+
+Web 端使用独立数据库账号 `bookshop`（仅 `bookshop.*` 权限），不要用 root 连接应用。
+
+员工演示账号（`staff` 表，密码均为 `123456`）：`admin`（管理员）、`keeper`（库管）、`service`（客服）。Qt 已接入：staff 登录、订单发货、采购生成与到货、余额调整；供应商页只读。
+
+## 运行 Web 顾客端
+
+```powershell
+cd web
+.\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5077 --no-reload
+```
+
+打开 <http://127.0.0.1:5077>。
+
+演示账号（密码均为 `123456`）：`zhangwei`、`lina`、`wangfang`、`liuqiang`。
+
+数据库连接可用环境变量覆盖：`BOOKSHOP_DB_HOST`、`BOOKSHOP_DB_PORT`、`BOOKSHOP_DB_USER`、`BOOKSHOP_DB_PASSWORD`、`BOOKSHOP_DB_NAME`。
+
+## 运行 Qt 管理端
+
+环境：Qt 6.8.3（`D:\Program Files\Qt\6.8.3\mingw_64`）、MinGW 13.1（`D:\Program Files\Qt\Tools\mingw1310_64`）。
+
+```powershell
+# 构建（首次约 1 分钟）
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\dsh\bookshop\app\build.ps1
+
+# 运行
+D:\dsh\bookshop\app\release\bookshop.exe
+```
+
+员工账号：`admin` / `keeper` / `service`，密码均为 `123456`（来自 `staff` 表）。
+模块：图书（只读）、客户（资料/信用/余额）、订单（详情/取消/发货）、发货（运单号）、采购（生成/到货）、供应商（只读）。
+详见 `docs/qt-setup.md`。
+
+## 冒烟测试
+
+```powershell
+cd web
+.\.venv\Scripts\python.exe smoke_test.py
+```
+
+## 数据库回归验证
+
+在全新初始化的库上执行（脚本内含预期报错用例，需加 `--force`）：
+
+```powershell
+mysql -uroot -p --force --table bookshop < db/tests/verify_v2.sql
+```
+
+覆盖：重复发货拦截、库存不足回滚、取消/空订单拦截、同秒单号、采购生成与到货、余额流水、缺书自动登记、缺书唯一约束。
+
+## 约定
+
+- 前端只查视图（`v_book_info` 等），不直接拼 SQL 访问基础表；
+- 金额、折扣、库存扣减一律走数据库过程/触发器；
+- 接口契约与变更流程见 `docs/db-contract.md`。

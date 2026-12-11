@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}订单 {{ order.order_no }} · 知本书店{% endblock %}
+{% block content %}
+<div class="breadcrumb">
+  <a href="{{ url_for('orders') }}">我的订单</a> / <span>{{ order.order_no }}</span>
+</div>
+
+<div class="order-head">
+  <div>
+    <h1>订单 {{ order.order_no }}</h1>
+    <p class="muted">{{ order.order_date|dt }} · 收货地址：{{ order.ship_address }}</p>
+  </div>
+  <span class="chip-status {{ status_class.get(order.status, 'muted') }}">{{ order.status }}</span>
+</div>
+
+{% if order.status in ('待付款', '已付款') %}
+<form method="post" action="{{ url_for('cancel_order', order_no=order.order_no) }}"
+      onsubmit="return confirm('确定取消该订单吗？');" style="margin-bottom:18px;">
+  <button class="btn-ghost" type="submit">取消订单</button>
+</form>
+{% endif %}
+
+<table class="table">
+  <thead>
+    <tr><th>图书</th><th>单价</th><th>数量</th><th>折扣</th><th>小计</th></tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td>{{ item.title }}</td>
+      <td>￥{{ item.unit_price|money }}</td>
+      <td>{{ item.quantity }}</td>
+      <td>{{ item.discount }}</td>
+      <td class="strong">￥{{ item.amount|money }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="4" class="right">订单金额</td>
+      <td class="strong">￥{{ order.total_amount|money }}</td>
+    </tr>
+    <tr>
+      <td colspan="4" class="right">已付金额</td>
+      <td>￥{{ order.paid_amount|money }}</td>
+    </tr>
+  </tfoot>
+</table>
+
+{% if shipments %}
+<h2 class="sub">发货信息</h2>
+{% for ship in shipments %}
+<div class="ship-card">
+  <div class="ship-head">
+    <strong>发货单 {{ ship.ship_no }}</strong>
+    <span class="muted">{{ ship.ship_date|dt }}{% if ship.express_no %} · 运单 {{ ship.express_no }}{% endif %}</span>
+    <span class="chip-status {{ status_class.get(ship.status, 'muted') }}">{{ ship.status }}</span>
+  </div>
+  <ul>
+    {% for it in ship["items"] %}
+      <li>{{ it.title }} × {{ it.quantity }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

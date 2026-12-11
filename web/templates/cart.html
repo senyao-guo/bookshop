@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}购物车 · 知本书店{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>购物车</h1>
+</div>
+
+{% if items %}
+<form action="{{ url_for('cart_update') }}" method="post">
+  <table class="table cart-table">
+    <thead>
+      <tr><th>图书</th><th>单价</th><th>数量</th><th>小计</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>
+          <div class="cart-book">
+            <div class="cover tiny"><span>{{ item.title[0] }}</span></div>
+            <div>
+              <a href="{{ url_for('detail', book_no=item.book_no) }}">{{ item.title }}</a>
+              <p class="muted">库存 {{ item.stock }}</p>
+            </div>
+          </div>
+        </td>
+        <td>￥{{ item.price|money }}</td>
+        <td><input class="qty-input" type="number" name="qty_{{ item.book_no }}" value="{{ item.qty }}" min="0" max="99"></td>
+        <td class="strong">￥{{ item.subtotal|money }}</td>
+        <td><a class="link-danger" href="{{ url_for('cart_remove', book_no=item.book_no) }}">移除</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="cart-actions">
+    <a class="btn-ghost" href="{{ url_for('books') }}">继续选书</a>
+    <button class="btn-ghost" type="submit">更新数量</button>
+  </div>
+</form>
+
+<div class="checkout-box">
+  <div class="total">合计：<strong>￥{{ total|money }}</strong></div>
+  {% if current_customer %}
+  <form action="{{ url_for('checkout') }}" method="post" class="checkout-form">
+    <label>收货地址
+      <textarea name="address" rows="2" required>{{ customer.address if customer else '' }}</textarea>
+    </label>
+    <button class="btn" type="submit">提交订单</button>
+    <p class="muted small">提交后订单为“待付款”，付款后由书店发货。</p>
+  </form>
+  {% else %}
+  <div class="checkout-form">
+    <a class="btn" href="{{ url_for('login', next=url_for('cart')) }}">登录后提交订单</a>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="empty">
+  <p>购物车还是空的。</p>
+  <a class="btn" href="{{ url_for('books') }}">去逛逛</a>
+</div>
+{% endif %}
+{% endblock %}

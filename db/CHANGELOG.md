@@ -1,0 +1,23 @@
+# 数据库变更记录
+
+## v2.1（2026-12-09）
+
+- 合并 A 的 3 个金额同步触发器：`trg_order_item_before_upd`、`trg_order_item_after_upd`、`trg_order_item_after_del`
+- 订单明细改数量、改订单号、删明细后，小计与订单总额自动同步
+- 回归脚本更新：触发器总数 10，新增金额同步用例
+
+## v2.0（2026-12-08）
+
+- 新增表：`staff`（员工账号）、`balance_log`（余额流水）、`purchase_shortage`（采购单-缺书关联）
+- `shortage` 增加生成列 `active_book_no` + 唯一索引，硬约束“同一书号只保留一条未解决记录”
+- 重写 `p_ship_order`：状态校验、库存预检、事务回滚、累计消费、余额流水
+- 新增 `p_receive_purchase`（采购到货）、`p_add_balance`（余额调整）、`p_cancel_order`（取消订单）
+- 重写 `p_generate_purchase`：单号微秒、无空单、支持未指定供应商的缺书、写入关联表
+- 新增触发器 `trg_book_low_stock`：库存跌破下限自动登记缺书
+- 视图新增 `v_available_book`、`v_shipment_detail`、`v_purchase_detail`；`v_book_info` 增加 `keywords`
+- 种子补 `credit_level` 五级规则、`staff` 三个演示账号
+- 验证脚本：`db/tests/verify_v2.sql`
+
+## v1.0
+
+- A 提供的初始版本：18 表、5 视图、5 过程、6 触发器

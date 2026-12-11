@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}全部图书 · 知本书店{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>全部图书</h1>
+    <p class="muted">共 {{ books|length }} 条结果{% if q %} · 搜索“{{ q }}”{% endif %}</p>
+  </div>
+  <form class="filter" action="{{ url_for('books') }}" method="get">
+    <select name="field">
+      {% for key, cfg in fields.items() %}
+        <option value="{{ key }}" {{ 'selected' if key == field }}>{{ cfg[0] }}</option>
+      {% endfor %}
+    </select>
+    <input type="search" name="q" value="{{ q }}" placeholder="输入关键字…">
+    <button type="submit">查询</button>
+  </form>
+</div>
+
+{% if books %}
+  <div class="grid">
+    {% for book in books %}
+      {% include "_book_card.html" %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <p>没有找到匹配的图书。</p>
+    <a class="btn" href="{{ url_for('shortage') }}">登记缺书</a>
+  </div>
+{% endif %}
+{% endblock %}

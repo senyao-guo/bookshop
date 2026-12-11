@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ book.title }} · 知本书店{% endblock %}
+{% block content %}
+<div class="breadcrumb">
+  <a href="{{ url_for('index') }}">首页</a> / <a href="{{ url_for('books') }}">全部图书</a> / <span>{{ book.title }}</span>
+</div>
+
+<div class="detail">
+  <div class="detail-cover">
+    <div class="cover big"><span>{{ book.title[0] }}</span></div>
+    {% if extra and extra.publish_date %}
+      <p class="muted">出版日期：{{ extra.publish_date }}</p>
+    {% endif %}
+  </div>
+
+  <div class="detail-info">
+    <h1>{{ book.title }}</h1>
+    <p class="authors">{{ book.authors or '佚名' }}</p>
+    <p class="muted">{{ book.pub_name }}{% if book.series_name != '—' %} · {{ book.series_name }}{% endif %}</p>
+
+    <div class="price-box">
+      <span class="price">￥{{ book.price|money }}</span>
+      {% if book.stock and book.stock > 0 %}
+        <span class="stock ok">有货 · 库存 {{ book.stock }}</span>
+      {% else %}
+        <span class="stock warn">缺货</span>
+      {% endif %}
+    </div>
+
+    <div class="keywords">
+      {% for kw in keywords %}
+        <a class="chip" href="{{ url_for('books', field='keyword', q=kw.keyword_name) }}">{{ kw.keyword_name }}</a>
+      {% endfor %}
+    </div>
+
+    {% if book.stock and book.stock > 0 %}
+    <form class="buy-form" action="{{ url_for('cart_add') }}" method="post">
+      <input type="hidden" name="book_no" value="{{ book.book_no }}">
+      <label>数量
+        <select name="qty">
+          {% for i in range(1, [10, book.stock]|min + 1) %}
+            <option value="{{ i }}">{{ i }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn" type="submit">加入购物车</button>
+    </form>
+    {% else %}
+      <div class="buy-form">
+        <a class="btn" href="{{ url_for('shortage') }}">登记缺书</a>
+        <span class="muted">到货后我们会通知你</span>
+      </div>
+    {% endif %}
+
+    <dl class="meta-list">
+      <dt>书号</dt><dd>{{ book.book_no }}</dd>
+      {% if extra and extra.catalog %}
+        <dt>目录</dt><dd class="catalog">{{ extra.catalog }}</dd>
+      {% endif %}
+      <dt>供货商</dt>
+      <dd>
+        {% for s in suppliers %}
+          {{ s.supplier_name }}{% if not loop.last %}、{% endif %}
+        {% else %}
+          —
+        {% endfor %}
+      </dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}

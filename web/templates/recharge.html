@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}充值 · 知本书店{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>账户充值</h1>
+    <p class="muted">充值金额进入账户余额，发货时扣款；本页用于模拟在线支付。</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <h2>当前余额</h2>
+    <p class="price">￥{{ customer.balance|money }}</p>
+    <p class="muted small">充值会写入余额流水（balance_log），可用于对账。</p>
+  </div>
+
+  <div class="card">
+    <h2>充值</h2>
+    <form method="post" action="{{ url_for('recharge') }}">
+      <label>充值金额（元）
+        <input type="number" name="amount" min="0.01" max="100000" step="0.01" required
+               placeholder="例如 100">
+      </label>
+      <button class="btn block" type="submit">确认充值</button>
+      <p class="muted small">演示环境不接入真实支付，提交即视为支付成功。</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}注册 · 知本书店{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="card wide">
+    <h1>注册</h1>
+    <p class="muted">注册即成为一级会员，享 10% 折扣。</p>
+    <form method="post" action="{{ url_for('register') }}">
+      <div class="form-row">
+        <label>网上 ID *
+          <input type="text" name="customer_id" required maxlength="20" placeholder="3-20 位字母或数字">
+        </label>
+        <label>姓名 *
+          <input type="text" name="name" required maxlength="40">
+        </label>
+      </div>
+      <div class="form-row">
+        <label>密码 *
+          <input type="password" name="password" required minlength="6">
+        </label>
+        <label>确认密码 *
+          <input type="password" name="password2" required minlength="6">
+        </label>
+      </div>
+      <label>收货地址
+        <input type="text" name="address" maxlength="150" placeholder="默认收货地址，可稍后修改">
+      </label>
+      <div class="form-row">
+        <label>手机
+          <input type="text" name="phone" maxlength="20">
+        </label>
+        <label>邮箱
+          <input type="email" name="email" maxlength="60">
+        </label>
+      </div>
+      <button class="btn block" type="submit">创建账号</button>
+    </form>
+    <p class="muted small">已有账号？<a href="{{ url_for('login') }}">去登录</a></p>
+  </div>
+</div>
+{% endblock %}

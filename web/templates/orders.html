@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}我的订单 · 知本书店{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>我的订单</h1>
+    <p class="muted">共 {{ orders|length }} 笔订单</p>
+  </div>
+</div>
+
+{% if orders %}
+<table class="table">
+  <thead>
+    <tr><th>订单号</th><th>下单时间</th><th>件数</th><th>金额</th><th>状态</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for o in orders %}
+    <tr>
+      <td><a href="{{ url_for('order_detail', order_no=o.order_no) }}">{{ o.order_no }}</a></td>
+      <td>{{ o.order_date|dt }}</td>
+      <td>{{ o.item_count }}</td>
+      <td class="strong">￥{{ o.total_amount|money }}</td>
+      <td><span class="chip-status {{ status_class.get(o.status, 'muted') }}">{{ o.status }}</span></td>
+      <td><a href="{{ url_for('order_detail', order_no=o.order_no) }}">详情</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">
+  <p>还没有订单。</p>
+  <a class="btn" href="{{ url_for('books') }}">去选书</a>
+</div>
+{% endif %}
+{% endblock %}

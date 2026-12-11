@@ -1,0 +1,27 @@
+# Python
+web/.venv/
+web/__pycache__/
+*.pyc
+
+# Qt build output
+app/release/
+app/debug/
+app/Makefile
+app/Makefile.*
+app/.qmake.stash
+app/*.o
+app/moc_*.cpp
+app/moc_*.h
+app/ui_*.h
+app/*.user
+
+# 临时文件
+docs/_report_preview/
+docs/db-fix-report.pdf
+*.log
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/

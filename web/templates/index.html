@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">ONLINE BOOKSTORE</p>
+    <h1>好书在路上，<br>知识不缺席。</h1>
+    <p class="lead">覆盖计算机、数学与经典教材，支持在线查询、下单与缺书登记。</p>
+    <form class="hero-search" action="{{ url_for('books') }}" method="get">
+      <input type="search" name="q" placeholder="输入书名 / 作者 / 出版社 / 关键字">
+      <button type="submit">查一查</button>
+    </form>
+  </div>
+  <div class="hero-art">
+    <div class="stack s1"></div>
+    <div class="stack s2"></div>
+    <div class="stack s3"></div>
+    <div class="stamp">知本<br><small>BOOKS</small></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>推荐书目</h2>
+    <a class="more" href="{{ url_for('books') }}">查看全部 →</a>
+  </div>
+  <div class="grid">
+    {% for book in books %}
+      {% include "_book_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section cats">
+  <div class="section-head"><h2>按类别逛</h2></div>
+  <div class="chips">
+    {% for kw in ['数据库', '算法', '数据结构', '网络', '操作系统', '编程', '数学', '考研'] %}
+      <a class="chip" href="{{ url_for('books', field='keyword', q=kw) }}">{{ kw }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>正在补货</h2>
+    <a class="more" href="{{ url_for('shortage') }}">缺书登记 →</a>
+  </div>
+  <ul class="low-list">
+    {% for row in low %}
+      <li>
+        <a href="{{ url_for('detail', book_no=row.book_no) }}">{{ row.title }}</a>
+        <span>还差 {{ row.need_qty }} 本</span>
+      </li>
+    {% else %}
+      <li class="muted">暂无缺货图书</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="banner">
+  <div>
+    <h3>想看的书没有货？</h3>
+    <p>登记缺书信息，到货后我们第一时间通知你。</p>
+  </div>
+  <a class="btn" href="{{ url_for('shortage') }}">去登记</a>
+</section>
+{% endblock %}
