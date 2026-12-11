@@ -83,6 +83,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\dsh\bookshop\app\build.ps
 D:\dsh\bookshop\app\release\bookshop.exe
 ```
 
+首次运行前，在 `app\release\` 放一个 `config.ini`（参考 `app\config.example.ini`），A 的 ODBC DAO 用它连接数据库；密码不要提交到仓库。
+
 员工账号：`admin` / `keeper` / `service`，密码均为 `123456`（来自 `staff` 表）。
 模块：图书（增删改/作者/关键字）、库存（入库/盘点）、缺书、采购、供应商（增删改/供货关系）、基础资料（出版社/丛书），以及客户（资料/信用/余额）、订单（详情/取消/发货）、发货（运单号）。
 详见 `docs/qt-setup.md`。

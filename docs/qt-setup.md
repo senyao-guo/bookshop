@@ -51,6 +51,17 @@ DATABASE=bookshop;UID=bookshop;PWD=Bookshop@123;CHARSET=utf8mb4;
 A 配好 DSN 后，把 `db.cpp` 里的 `setDatabaseName(...)` 换成 `setDatabaseName("bookshop")` 即可。
 注意：**DSN 位数必须和 Qt 一致（64 位）**，否则 QODBC 会报“驱动未加载”。
 
+管理员端里 A 的页面（图书/库存/缺书/采购/供应商/基础资料）走 A 的 ODBC DAO（`app/a/src/db`），用 `config.ini` 连接：
+
+```ini
+dsn=bookshop_odbc
+user=root
+password=你的密码
+database=bookshop
+```
+
+把 `config.ini` 放到 `bookshop.exe` 同目录（`app\release\`），参考 `app\config.example.ini`。`config.ini` 已在 `.gitignore` 里，不会提交密码。B 的客户/订单/发货页仍用 `db.cpp` 的免 DSN 连接串，两套连接指向同一个库。
+
 ## 文档截图模式
 
 ```powershell
