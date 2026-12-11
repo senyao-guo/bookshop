@@ -17,6 +17,9 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <string>
+#include <vector>
+
 namespace
 {
     /* 新增 / 修改图书的对话框 */
@@ -99,6 +102,27 @@ namespace
         QLineEdit* locEdit_ = nullptr;
         QLineEdit* dateEdit_ = nullptr;
     };
+
+    /* 把字符串列表拼成 JSON 数组，供 p_book_authors_set / p_book_keywords_set 使用 */
+    std::string jsonArray(const std::vector<std::string>& items)
+    {
+        std::string out = "[";
+        for (size_t i = 0; i < items.size(); ++i)
+        {
+            if (i > 0)
+                out += ",";
+            out += "\"";
+            for (char c : items[i])
+            {
+                if (c == '"' || c == '\\')
+                    out += '\\';
+                out += c;
+            }
+            out += "\"";
+        }
+        out += "]";
+        return out;
+    }
 }
 
 BookPage::BookPage(Database& db, QWidget* parent)
@@ -336,18 +360,45 @@ void BookPage::addAuthor()
     if (!ok || name.trimmed().isEmpty())
         return;
 
-    if (dao::addAuthorToBook(db_, ToU8(bookNo), ToU8(name.trimmed())))
+    std::vector<AuthorRow> authors;
+    if (!dao::listBookAuthors(db_, ToU8(bookNo), authors))
     {
-        refresh();
+        showDbError(this, QStringLiteral("读取作者失败"), db_);
+        return;
     }
-    else
+
+    std::vector<std::string> names;
+    names.reserve(authors.size() + 1);
+    for (const auto& a : authors)
+        names.push_back(a.name);
+
+    const std::string newName = ToU8(name.trimmed());
+    for (const auto& n : names)
+    {
+        if (n == newName)
+        {
+            QMessageBox::information(this, QStringLiteral("提示"), QStringLiteral("该作者已在列表中。"));
+            return;
+        }
+    }
+    if (names.size() >= 4)
+    {
+        QMessageBox::warning(this, QStringLiteral("添加失败"), QStringLiteral("一本书最多 4 位作者。"));
+        return;
+    }
+    names.push_back(newName);
+
+    std::string msg;
+    if (!db_.callProc("p_book_authors_set",
+                      { Param::text(ToU8(bookNo)), Param::text(jsonArray(names)) }, msg))
     {
         if (db_.lastError().empty())
-            QMessageBox::warning(this, QStringLiteral("添加失败"),
-                                 QStringLiteral("一本书最多 4 位作者，可能已满或该作者已存在。"));
+            QMessageBox::warning(this, QStringLiteral("添加失败"), QStringLiteral("设置作者失败。"));
         else
             showDbError(this, QStringLiteral("添加作者失败"), db_);
+        return;
     }
+    refresh();
 }
 
 void BookPage::addKeyword()
@@ -366,16 +417,43 @@ void BookPage::addKeyword()
     if (!ok || name.trimmed().isEmpty())
         return;
 
-    if (dao::addKeywordToBook(db_, ToU8(bookNo), ToU8(name.trimmed())))
+    std::vector<KeywordRow> keywords;
+    if (!dao::listBookKeywords(db_, ToU8(bookNo), keywords))
     {
-        refresh();
+        showDbError(this, QStringLiteral("读取关键字失败"), db_);
+        return;
     }
-    else
+
+    std::vector<std::string> names;
+    names.reserve(keywords.size() + 1);
+    for (const auto& k : keywords)
+        names.push_back(k.name);
+
+    const std::string newName = ToU8(name.trimmed());
+    for (const auto& n : names)
+    {
+        if (n == newName)
+        {
+            QMessageBox::information(this, QStringLiteral("提示"), QStringLiteral("该关键字已在列表中。"));
+            return;
+        }
+    }
+    if (names.size() >= 10)
+    {
+        QMessageBox::warning(this, QStringLiteral("添加失败"), QStringLiteral("一本书最多 10 个关键字。"));
+        return;
+    }
+    names.push_back(newName);
+
+    std::string msg;
+    if (!db_.callProc("p_book_keywords_set",
+                      { Param::text(ToU8(bookNo)), Param::text(jsonArray(names)) }, msg))
     {
         if (db_.lastError().empty())
-            QMessageBox::warning(this, QStringLiteral("添加失败"),
-                                 QStringLiteral("一本书最多 10 个关键字。"));
+            QMessageBox::warning(this, QStringLiteral("添加失败"), QStringLiteral("设置关键字失败。"));
         else
             showDbError(this, QStringLiteral("添加关键字失败"), db_);
+        return;
     }
+    refresh();
 }
