@@ -21,6 +21,7 @@ private slots:
     void removeSupplier();
     void showSupplies();
     void editSupply();
+    void removeSupply();
 
 private:
     Database& db_;

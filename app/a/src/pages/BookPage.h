@@ -24,7 +24,9 @@ private slots:
     void editBook();
     void removeBook();
     void addAuthor();
+    void removeAuthor();
     void addKeyword();
+    void removeKeyword();
 
 private:
     Database& db_;

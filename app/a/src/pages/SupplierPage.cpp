@@ -90,6 +90,7 @@ SupplierPage::SupplierPage(Database& db, QWidget* parent)
     auto* delBtn = new QPushButton(QStringLiteral("删除"));
     auto* supplyBtn = new QPushButton(QStringLiteral("供货关系"));
     auto* priceBtn = new QPushButton(QStringLiteral("设置供货价"));
+    auto* delSupplyBtn = new QPushButton(QStringLiteral("删除供货关系"));
 
     table_ = new QTableWidget;
     setupTable(table_, { QStringLiteral("编号"), QStringLiteral("名称"),
@@ -103,6 +104,7 @@ SupplierPage::SupplierPage(Database& db, QWidget* parent)
     top->addWidget(delBtn);
     top->addWidget(supplyBtn);
     top->addWidget(priceBtn);
+    top->addWidget(delSupplyBtn);
     top->addStretch();
 
     auto* layout = new QVBoxLayout(this);
@@ -115,6 +117,7 @@ SupplierPage::SupplierPage(Database& db, QWidget* parent)
     connect(delBtn, &QPushButton::clicked, this, &SupplierPage::removeSupplier);
     connect(supplyBtn, &QPushButton::clicked, this, &SupplierPage::showSupplies);
     connect(priceBtn, &QPushButton::clicked, this, &SupplierPage::editSupply);
+    connect(delSupplyBtn, &QPushButton::clicked, this, &SupplierPage::removeSupply);
 }
 
 void SupplierPage::refresh()
@@ -290,4 +293,48 @@ void SupplierPage::editSupply()
         QMessageBox::information(this, QStringLiteral("成功"), QStringLiteral("供货关系已保存。"));
     else
         showDbError(this, QStringLiteral("保存供货关系失败"), db_);
+}
+
+void SupplierPage::removeSupply()
+{
+    int row = table_->currentRow();
+    if (row < 0)
+    {
+        QMessageBox::information(this, QStringLiteral("提示"),
+                                 QStringLiteral("先选中一个供应商。"));
+        return;
+    }
+
+    int supplierId = currentCell(table_, 0).toInt();
+    QString supplierName = currentCell(table_, 1);
+
+    bool ok = false;
+    QString bookNo = QInputDialog::getText(
+        this, QStringLiteral("删除供货关系"),
+        QStringLiteral("供应商：%1\n书号：").arg(supplierName),
+        QLineEdit::Normal, QString(), &ok);
+    if (!ok || bookNo.trimmed().isEmpty())
+        return;
+
+    if (QMessageBox::question(
+            this, QStringLiteral("确认删除"),
+            QStringLiteral("确定删除供应商“%1”对书号 %2 的供货关系？")
+                .arg(supplierName, bookNo.trimmed()),
+            QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+        return;
+
+    std::string msg;
+    if (!db_.callProc("p_supply_delete",
+                      { Param::text(ToU8(bookNo.trimmed())), Param::integer(supplierId) },
+                      msg))
+    {
+        if (db_.lastError().empty())
+            QMessageBox::warning(this, QStringLiteral("删除失败"),
+                                 QStringLiteral("供货关系不存在或删除失败。"));
+        else
+            showDbError(this, QStringLiteral("删除供货关系失败"), db_);
+        return;
+    }
+
+    QMessageBox::information(this, QStringLiteral("成功"), U8(msg));
 }

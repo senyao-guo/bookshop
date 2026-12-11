@@ -140,6 +140,8 @@ BookPage::BookPage(Database& db, QWidget* parent)
     auto* delBtn = new QPushButton(QStringLiteral("删除"));
     auto* authorBtn = new QPushButton(QStringLiteral("加作者"));
     auto* keywordBtn = new QPushButton(QStringLiteral("加关键字"));
+    auto* delAuthorBtn = new QPushButton(QStringLiteral("删作者"));
+    auto* delKeywordBtn = new QPushButton(QStringLiteral("删关键字"));
 
     table_ = new QTableWidget;
     setupTable(table_, { QStringLiteral("书号"), QStringLiteral("书名"),
@@ -160,6 +162,8 @@ BookPage::BookPage(Database& db, QWidget* parent)
     bottom->addWidget(delBtn);
     bottom->addWidget(authorBtn);
     bottom->addWidget(keywordBtn);
+    bottom->addWidget(delAuthorBtn);
+    bottom->addWidget(delKeywordBtn);
     bottom->addStretch();
 
     auto* layout = new QVBoxLayout(this);
@@ -180,6 +184,8 @@ BookPage::BookPage(Database& db, QWidget* parent)
     connect(delBtn, &QPushButton::clicked, this, &BookPage::removeBook);
     connect(authorBtn, &QPushButton::clicked, this, &BookPage::addAuthor);
     connect(keywordBtn, &QPushButton::clicked, this, &BookPage::addKeyword);
+    connect(delAuthorBtn, &QPushButton::clicked, this, &BookPage::removeAuthor);
+    connect(delKeywordBtn, &QPushButton::clicked, this, &BookPage::removeKeyword);
     connect(searchEdit_, &QLineEdit::returnPressed, this, &BookPage::search);
     connect(table_, &QTableWidget::doubleClicked, this, &BookPage::showDetail);
 }
@@ -453,6 +459,124 @@ void BookPage::addKeyword()
             QMessageBox::warning(this, QStringLiteral("添加失败"), QStringLiteral("设置关键字失败。"));
         else
             showDbError(this, QStringLiteral("添加关键字失败"), db_);
+        return;
+    }
+    refresh();
+}
+
+void BookPage::removeAuthor()
+{
+    QString bookNo = currentCell(table_, 0);
+    if (bookNo.isEmpty())
+    {
+        QMessageBox::information(this, QStringLiteral("提示"), QStringLiteral("先选中一本书。"));
+        return;
+    }
+
+    std::vector<AuthorRow> authors;
+    if (!dao::listBookAuthors(db_, ToU8(bookNo), authors))
+    {
+        showDbError(this, QStringLiteral("读取作者失败"), db_);
+        return;
+    }
+    if (authors.empty())
+    {
+        QMessageBox::information(this, QStringLiteral("提示"), QStringLiteral("这本书还没有作者。"));
+        return;
+    }
+
+    QStringList names;
+    for (const auto& a : authors)
+        names << U8(a.name);
+
+    bool ok = false;
+    QString chosen = QInputDialog::getItem(this, QStringLiteral("删除作者"),
+                                           QStringLiteral("选择要删除的作者："), names, 0,
+                                           false, &ok);
+    if (!ok)
+        return;
+    int index = names.indexOf(chosen);
+    if (index < 0)
+        return;
+    if (QMessageBox::question(this, QStringLiteral("确认删除"),
+                              QStringLiteral("确定删除作者“%1”？").arg(chosen),
+                              QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+        return;
+
+    std::vector<std::string> remaining;
+    for (size_t i = 0; i < authors.size(); ++i)
+    {
+        if (static_cast<int>(i) != index)
+            remaining.push_back(authors[i].name);
+    }
+
+    std::string msg;
+    if (!db_.callProc("p_book_authors_set",
+                      { Param::text(ToU8(bookNo)), Param::text(jsonArray(remaining)) }, msg))
+    {
+        if (db_.lastError().empty())
+            QMessageBox::warning(this, QStringLiteral("删除失败"), QStringLiteral("设置作者失败。"));
+        else
+            showDbError(this, QStringLiteral("删除作者失败"), db_);
+        return;
+    }
+    refresh();
+}
+
+void BookPage::removeKeyword()
+{
+    QString bookNo = currentCell(table_, 0);
+    if (bookNo.isEmpty())
+    {
+        QMessageBox::information(this, QStringLiteral("提示"), QStringLiteral("先选中一本书。"));
+        return;
+    }
+
+    std::vector<KeywordRow> keywords;
+    if (!dao::listBookKeywords(db_, ToU8(bookNo), keywords))
+    {
+        showDbError(this, QStringLiteral("读取关键字失败"), db_);
+        return;
+    }
+    if (keywords.empty())
+    {
+        QMessageBox::information(this, QStringLiteral("提示"), QStringLiteral("这本书还没有关键字。"));
+        return;
+    }
+
+    QStringList names;
+    for (const auto& k : keywords)
+        names << U8(k.name);
+
+    bool ok = false;
+    QString chosen = QInputDialog::getItem(this, QStringLiteral("删除关键字"),
+                                           QStringLiteral("选择要删除的关键字："), names, 0,
+                                           false, &ok);
+    if (!ok)
+        return;
+    int index = names.indexOf(chosen);
+    if (index < 0)
+        return;
+    if (QMessageBox::question(this, QStringLiteral("确认删除"),
+                              QStringLiteral("确定删除关键字“%1”？").arg(chosen),
+                              QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
+        return;
+
+    std::vector<std::string> remaining;
+    for (size_t i = 0; i < keywords.size(); ++i)
+    {
+        if (static_cast<int>(i) != index)
+            remaining.push_back(keywords[i].name);
+    }
+
+    std::string msg;
+    if (!db_.callProc("p_book_keywords_set",
+                      { Param::text(ToU8(bookNo)), Param::text(jsonArray(remaining)) }, msg))
+    {
+        if (db_.lastError().empty())
+            QMessageBox::warning(this, QStringLiteral("删除失败"), QStringLiteral("设置关键字失败。"));
+        else
+            showDbError(this, QStringLiteral("删除关键字失败"), db_);
         return;
     }
     refresh();
