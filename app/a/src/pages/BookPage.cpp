@@ -36,7 +36,12 @@ namespace
             titleEdit_ = new QLineEdit;
             pubCombo_ = new QComboBox;
             priceEdit_ = new QLineEdit(QStringLiteral("0.00"));
+            stockEdit_ = new QLineEdit(QStringLiteral("0"));
             minStockEdit_ = new QLineEdit(QStringLiteral("5"));
+            seriesCombo_ = new QComboBox;
+            seriesCombo_->addItem(QStringLiteral("无"), 0);
+            volumeEdit_ = new QLineEdit;
+            volumeEdit_->setPlaceholderText(QStringLiteral("册次，可空"));
             locEdit_ = new QLineEdit;
             dateEdit_ = new QLineEdit;
             dateEdit_->setPlaceholderText(QStringLiteral("YYYY-MM-DD，可空"));
@@ -48,13 +53,30 @@ namespace
                     pubCombo_->addItem(U8(p.name), p.id);
             }
 
+            std::vector<SeriesRow> seriesRows;
+            if (dao::listSeries(db, seriesRows))
+            {
+                for (const auto& s : seriesRows)
+                    seriesCombo_->addItem(U8(s.name), s.id);
+            }
+
             if (existing != nullptr)
             {
                 noEdit_->setText(U8(existing->bookNo));
                 noEdit_->setReadOnly(true);
                 titleEdit_->setText(U8(existing->title));
                 priceEdit_->setText(U8(existing->price));
+                stockEdit_->setText(QString::number(existing->stock));
                 minStockEdit_->setText(QString::number(existing->minStock));
+                locEdit_->setText(U8(existing->locationCode));
+                dateEdit_->setText(U8(existing->publishDate));
+
+                pubCombo_->setCurrentIndex(pubCombo_->findData(existing->pubId));
+                int seriesIndex = seriesCombo_->findData(existing->seriesId);
+                if (seriesIndex >= 0)
+                    seriesCombo_->setCurrentIndex(seriesIndex);
+                if (existing->volumeNo > 0)
+                    volumeEdit_->setText(QString::number(existing->volumeNo));
             }
 
             auto* form = new QFormLayout;
@@ -62,7 +84,11 @@ namespace
             form->addRow(QStringLiteral("书名："), titleEdit_);
             form->addRow(QStringLiteral("出版社："), pubCombo_);
             form->addRow(QStringLiteral("定价："), priceEdit_);
+            if (!editing_)
+                form->addRow(QStringLiteral("初始库存："), stockEdit_);
             form->addRow(QStringLiteral("最低存书量："), minStockEdit_);
+            form->addRow(QStringLiteral("丛书："), seriesCombo_);
+            form->addRow(QStringLiteral("册次："), volumeEdit_);
             form->addRow(QStringLiteral("存放位置："), locEdit_);
             form->addRow(QStringLiteral("出版日期："), dateEdit_);
 
@@ -86,7 +112,12 @@ namespace
             in.title = ToU8(titleEdit_->text().trimmed());
             in.pubId = pubCombo_->currentData().toInt();
             in.price = priceEdit_->text().toDouble();
+            in.stock = stockEdit_->text().toInt();
             in.minStock = minStockEdit_->text().toInt();
+            in.seriesId = seriesCombo_->currentData().toInt();
+            in.volumeNo = volumeEdit_->text().trimmed().isEmpty()
+                              ? 0
+                              : volumeEdit_->text().toInt();
             in.locationCode = ToU8(locEdit_->text().trimmed());
             in.publishDate = ToU8(dateEdit_->text().trimmed());
             return in;
@@ -98,7 +129,10 @@ namespace
         QLineEdit* titleEdit_ = nullptr;
         QComboBox* pubCombo_ = nullptr;
         QLineEdit* priceEdit_ = nullptr;
+        QLineEdit* stockEdit_ = nullptr;
         QLineEdit* minStockEdit_ = nullptr;
+        QComboBox* seriesCombo_ = nullptr;
+        QLineEdit* volumeEdit_ = nullptr;
         QLineEdit* locEdit_ = nullptr;
         QLineEdit* dateEdit_ = nullptr;
     };

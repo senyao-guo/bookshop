@@ -117,9 +117,11 @@ namespace dao
     {
         ResultSet rs;
         if (!db.queryParams(
-                "SELECT book_no, title, pub_name, price, stock, min_stock, "
-                "       stock_flag, series_name, authors, keywords "
-                "  FROM v_book_info WHERE book_no = ?",
+                "SELECT v.book_no, v.title, v.pub_name, v.price, v.stock, v.min_stock, "
+                "       v.stock_flag, v.series_name, v.authors, v.keywords, "
+                "       b.pub_id, b.series_id, b.volume_no, b.location_code, b.publish_date "
+                "  FROM v_book_info v JOIN book b ON b.book_no = v.book_no "
+                " WHERE v.book_no = ?",
                 { Param::text(bookNo) }, rs))
             return false;
 
@@ -132,11 +134,16 @@ namespace dao
         out.bookNo = rs.text(0, "book_no");
         out.title = rs.text(0, "title");
         out.pubName = rs.text(0, "pub_name");
+        out.pubId = (int)rs.integer(0, "pub_id");
         out.price = rs.text(0, "price");
         out.stock = rs.integer(0, "stock");
         out.minStock = rs.integer(0, "min_stock");
         out.stockFlag = rs.text(0, "stock_flag");
         out.seriesName = rs.text(0, "series_name");
+        out.seriesId = (int)rs.integer(0, "series_id");
+        out.volumeNo = (int)rs.integer(0, "volume_no");
+        out.locationCode = rs.text(0, "location_code");
+        out.publishDate = rs.text(0, "publish_date");
         out.authors = rs.text(0, "authors");
         out.keywords = rs.text(0, "keywords");
         return true;

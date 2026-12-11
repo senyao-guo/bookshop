@@ -35,11 +35,16 @@ struct BookRow
     std::string bookNo;
     std::string title;
     std::string pubName;
+    int pubId = 0;
     std::string price;
     long long stock = 0;
     long long minStock = 0;
     std::string stockFlag;
     std::string seriesName;
+    int seriesId = 0;
+    int volumeNo = 0;
+    std::string locationCode;
+    std::string publishDate;
     std::string authors;
     std::string keywords;
 };
