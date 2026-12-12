@@ -361,9 +361,13 @@ void MainWindow::shipSelectedOrder()
         return;
     }
 
+    const QString tip = (status == QStringLiteral("已付款"))
+        ? QStringLiteral("该订单已付款，发货只扣减库存，不再扣客户余额。")
+        : QStringLiteral("该订单未付款，发货将扣减客户余额并扣减库存。");
+
     const auto answer = QMessageBox::question(
         this, QStringLiteral("确认发货"),
-        QStringLiteral("确定对订单 %1 发货吗？\n将扣减客户余额并扣减库存。").arg(orderNo),
+        QStringLiteral("确定对订单 %1 发货吗？\n%2").arg(orderNo, tip),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (answer != QMessageBox::Yes)
         return;
