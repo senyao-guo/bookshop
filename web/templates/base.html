@@ -17,8 +17,8 @@
     <nav class="nav-links">
       <a href="{{ url_for('books') }}" class="{{ 'active' if request.endpoint == 'books' }}">全部图书</a>
       <a href="{{ url_for('shortage') }}" class="{{ 'active' if request.endpoint == 'shortage' }}">缺书登记</a>
-      <a href="{{ url_for('cart') }}" class="{{ 'active' if request.endpoint == 'cart' }}">购物车{% if cart_count %}<em class="badge">{{ cart_count }}</em>{% endif %}</a>
       {% if current_customer %}
+        <a href="{{ url_for('cart') }}" class="{{ 'active' if request.endpoint == 'cart' }}">购物车{% if cart_count %}<em class="badge">{{ cart_count }}</em>{% endif %}</a>
         <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint == 'profile' }}">个人资料</a>
         <a href="{{ url_for('recharge') }}" class="{{ 'active' if request.endpoint == 'recharge' }}">充值</a>
         <a href="{{ url_for('orders') }}" class="{{ 'active' if request.endpoint in ('orders','order_detail') }}">我的订单</a>

@@ -14,12 +14,24 @@ pages = [
     "/login",
     "/register",
     "/shortage",
-    "/cart",
 ]
 for path in pages:
     r = client.get(path)
     print(f"{r.status_code}  {path}  ({len(r.data)} bytes)")
     assert r.status_code == 200, path
+
+# 未登录：购物车不可访问，也不能加购
+r = client.get("/cart")
+print(f"{r.status_code}  GET /cart (guest)")
+assert r.status_code == 302 and "/login" in r.headers["Location"]
+r = client.post("/cart/add", data={"book_no": "9787111111111", "qty": 1})
+print(f"{r.status_code}  POST /cart/add (guest)")
+assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+# 详情页数量改为 number 输入，且上限是库存而不是 10
+r = client.get("/book/9787111111111")
+detail = r.get_data(as_text=True)
+assert 'type="number"' in detail and 'name="qty"' in detail and 'max="20"' in detail
 
 r = client.post("/login", data={"customer_id": "zhangwei", "password": "123456"}, follow_redirects=True)
 print(f"{r.status_code}  POST /login -> {len(r.data)} bytes")
@@ -29,6 +41,9 @@ for path in ["/orders", "/cart"]:
     r = client.get(path)
     print(f"{r.status_code}  {path}  ({len(r.data)} bytes)")
     assert r.status_code == 200
+
+# 登录后购物车从空开始
+assert "购物车还是空的" in client.get("/cart").get_data(as_text=True)
 
 r = client.get("/order/O202612080002")
 print(f"{r.status_code}  /order/O202612080002")

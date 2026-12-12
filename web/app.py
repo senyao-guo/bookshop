@@ -139,6 +139,7 @@ def detail(book_no):
 
 # ---------------------------------------------------------------- 购物车
 @app.route("/cart")
+@login_required
 def cart():
     items, total = [], 0.0
     for book_no, qty in session.get("cart", {}).items():
@@ -161,6 +162,10 @@ def cart():
 @app.route("/cart/add", methods=["POST"])
 def cart_add():
     book_no = request.form.get("book_no", "")
+    if not session.get("customer_id"):
+        flash("请先登录", "warn")
+        return redirect(url_for("login", next=url_for("detail", book_no=book_no)))
+
     try:
         qty = max(1, min(int(request.form.get("qty", 1)), 99))
     except ValueError:
@@ -176,6 +181,7 @@ def cart_add():
 
 
 @app.route("/cart/update", methods=["POST"])
+@login_required
 def cart_update():
     cart = session.get("cart", {})
     for book_no in list(cart):
@@ -192,6 +198,7 @@ def cart_update():
 
 
 @app.route("/cart/remove/<book_no>")
+@login_required
 def cart_remove(book_no):
     cart = session.get("cart", {})
     cart.pop(book_no, None)
@@ -234,6 +241,7 @@ def login():
         if row and row["password"] == sha256(pwd):
             session["customer_id"] = row["customer_id"]
             session["customer_name"] = row["name"]
+            session["cart"] = {}
             flash(f"欢迎回来，{row['name']}", "ok")
             nxt = request.form.get("next") or request.args.get("next") or url_for("index")
             if not nxt.startswith("/"):
