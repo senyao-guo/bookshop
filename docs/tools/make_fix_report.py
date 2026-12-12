@@ -132,14 +132,14 @@ run._element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
 doc.add_paragraph()
 para(doc, "修改对象：A 提供的数据库 v1（18 张表、5 个视图、5 个存储过程、6 个触发器）。", size=10.5)
 para(doc, "修改目标：修复审计发现的 4 个 P0、9 个 P1 问题；保持原有表结构、接口签名和前端兼容。", size=10.5)
-para(doc, "修改结果：21 张表、8 个视图、19 个存储过程、10 个触发器；回归用例全部通过。", size=10.5, bold=True, color=GREEN)
+para(doc, "修改结果：22 张表、8 个视图、19 个存储过程、10 个触发器；回归用例全部通过。", size=10.5, bold=True, color=GREEN)
 
 doc.add_page_break()
 
 # ---------------- 1 总览 ----------------
 doc.add_heading("一、修改原则与总览", level=1)
 para(doc, "原有 18 张表的字段、主键、外键、CHECK 约束一律不改名、不删除；所有改动遵循以下原则：")
-bullet(doc, "只新增，不破坏：新增 3 张表、1 个生成列；原表其他列保持不变。")
+bullet(doc, "只新增，不破坏：新增 4 张表、1 个生成列；原表其他列保持不变。")
 bullet(doc, "接口尽量不变：p_ship_order、p_generate_purchase 的参数数量与顺序保持原样，Qt 现有调用方式不受影响。")
 bullet(doc, "业务规则下沉：状态校验、库存预检、事务回滚、余额流水、累计消费全部放进数据库。")
 bullet(doc, "可回归：每个修复点都有对应的验证脚本与输出，见 db/tests/verify_v2.sql。")
@@ -148,7 +148,7 @@ add_table(
     doc,
     ["类别", "v1", "v2", "说明"],
     [
-        ["基础表", "18", "21", "新增 staff、balance_log、purchase_shortage"],
+        ["基础表", "18", "22", "新增 staff、balance_log、purchase_shortage、cart_item"],
         ["表结构", "—", "shortage +1 生成列", "active_book_no + 唯一索引，硬约束缺书不重复"],
         ["视图", "5", "8", "新增可售书目、发货明细、采购明细；书目视图补关键字"],
         ["存储过程", "5", "19", "新增到货、余额调整、取消订单；重写发货与采购；A 补 11 个增删改过程"],
@@ -167,6 +167,7 @@ add_table(
         ["staff", "新增表", "员工账号、角色（管理员/库管/客服），替代硬编码登录"],
         ["balance_log", "新增表", "客户余额变动流水：充值、发货扣款、退款、调整"],
         ["purchase_shortage", "新增表", "采购单与缺书记录的关联，到货时精确解决"],
+        ["cart_item", "新增表", "购物车，按客户 + 书号唯一，跨登录保留"],
         ["shortage.active_book_no", "新增生成列 + 唯一索引", "未解决时等于书号、已解决为 NULL；同一书号只能有一条未解决记录"],
         ["其余 17 张表", "不变", "字段、主键、外键、CHECK 均未改动"],
     ],
@@ -246,7 +247,7 @@ add_table(
     doc,
     ["用例", "预期", "实际结果"],
     [
-        ["对象数量", "21 表 / 8 视图 / 19 过程 / 10 触发器", "一致；credit_level=5，staff=3"],
+        ["对象数量", "22 表 / 8 视图 / 19 过程 / 10 触发器", "一致；credit_level=5，staff=3"],
         ["正常发货", "扣款、扣库存、写流水、累计消费", "余额 955.75；total_buy 44.25；库存 19；流水 1 条；状态已发货"],
         ["重复发货", "报错且无变化", "提示“订单当前状态不允许发货”；余额/库存/单据不变；事务数 0"],
         ["库存不足", "整单回滚", "余额 1000 不变；无发货单；库存不变；事务数 0"],
@@ -264,6 +265,7 @@ add_table(
         ["Qt 采购 / 到货 / 余额（ODBC 探针）", "生成采购单、到货入库、余额调整均成功", "GEN_OK / RECV_OK 到货入库成功 / BAL_OK 余额调整成功"],
         ["金额同步补丁", "改数量、删明细、改订单号后金额与总额同步", "数量 2→3：小计 94.40→141.60，总额 196.80→244.00；删明细后 141.60；改订单号后旧单 0.00、新单 141.60"],
         ["增删改过程（09/10）", "图书新增、作者/关键字整体设置、盘点、供货关系、供应商增删改", "全部成功；v_book_info 作者/关键字正确；TEST0001 已清理"],
+        ["购物车跨登录", "退出再登录后购物车内容保留", "cart_item 写入/读取正常；Web 冒烟验证通过"],
     ],
     widths=[3.2, 6.4, 7.4],
 )
@@ -285,26 +287,28 @@ bullet(doc, "p_adjust_credit 建议在 total_buy 数据稳定后再演示，避�
 bullet(doc, "继续完善分次发货、支付流水，以及采购明细/余额流水的查询页面。")
 
 # ---------------- 10 文件 ----------------
+doc.add_page_break()
 doc.add_heading("十、文件清单与执行顺序", level=1)
 add_table(
     doc,
     ["文件", "作用"],
     [
-        ["db/01_schema.sql", "21 张表（含新增 3 张、shortage 生成列）"],
+        ["db/01_schema.sql", "22 张表（含新增 4 张、shortage 生成列）"],
         ["db/02_views.sql", "8 个视图"],
         ["db/03_procedures.sql", "8 个核心存储过程"],
         ["db/04_triggers.sql", "10 个触发器（含 3 个金额同步补丁）"],
         ["db/05_seed.sql", "信用等级、员工、演示数据"],
         ["db/09_crud_procs.sql", "8 个图书/库存/供应商增删改过程（A）"],
         ["db/10_book_ext_procs.sql", "3 个作者/关键字/供货关系过程（A）"],
+        ["db/11_cart.sql", "购物车表（跨登录保留）"],
         ["db/tests/verify_v2.sql", "回归验证（含预期报错用例）"],
         ["db/CHANGELOG.md", "版本变更记录"],
-        ["docs/db-contract.md", "接口契约 v2.3"],
+        ["docs/db-contract.md", "接口契约 v2.4"],
     ],
     widths=[5.2, 10.8],
 )
-para(doc, "实际部署采用增量升级：在 v1 库上新建 3 张表、给 shortage 加生成列、重建过程/触发器/视图、补种子；3 个金额补丁已合并进 04。01→05 全量重建只用于全新环境。", size=9.5, color=GRAY)
-para(doc, "全量重建命令：01 → 02 → 03 → 04 → 05 → 09 → 10；验证：mysql --force --table bookshop < db/tests/verify_v2.sql。", size=9.5, color=GRAY)
+para(doc, "实际部署采用增量升级：在 v1 库上新建 staff / balance_log / purchase_shortage / cart_item 4 张表、给 shortage 加生成列、重建过程/触发器/视图、补种子；3 个金额补丁已合并进 04。01→05 全量重建只用于全新环境。", size=9.5, color=GRAY)
+para(doc, "全量重建命令：01 → 02 → 03 → 04 → 05 → 09 → 10 → 11；验证：mysql --force --table bookshop < db/tests/verify_v2.sql。", size=9.5, color=GRAY)
 
 doc.core_properties.title = "数据库 v2 修改报告"
 doc.core_properties.author = "郭森垚"

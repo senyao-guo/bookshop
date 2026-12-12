@@ -1,8 +1,11 @@
 """快速冒烟测试：不启动服务器，直接走 Flask test_client。"""
 import app as application
+from db import execute
 
 app = application.app
 app.config.update(TESTING=True)
+
+execute("DELETE FROM cart_item WHERE customer_id='zhangwei'")
 
 client = app.test_client()
 pages = [
@@ -54,6 +57,14 @@ client.post("/cart/add", data={"book_no": "9787111111111", "qty": 1})
 r = client.get("/cart")
 assert "数据库系统概论" in r.get_data(as_text=True)
 print("cart add OK")
+
+# 退出再登录，购物车应保留（购物车已落库）
+client.get("/logout")
+r = client.post(
+    "/login", data={"customer_id": "zhangwei", "password": "123456"}, follow_redirects=True
+)
+assert "数据库系统概论" in client.get("/cart").get_data(as_text=True)
+print("cart persists across login OK")
 
 r = client.post(
     "/checkout",

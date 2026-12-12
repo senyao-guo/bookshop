@@ -4,13 +4,13 @@
 
 - 数据库：`bookshop`，MySQL 8.0.46，`utf8mb4`
 - 连接：ODBC/JDBC 均可，账号 `root`（本机），字符集务必 `utf8mb4`
-- 版本：v2.3（2026-12-11，补作者/关键字整体设置、单条供货关系删除）
+- 版本：v2.4（2026-12-12，新增购物车表 cart_item，支持跨登录保留）
 
 ## 一、对象总览
 
 | 类别 | 数量 | 说明 |
 |---|---:|---|
-| 基础表 | 21 | 书目 9 张（含供应商）、客户 2 张、业务 5 张、发货 2 张、新增 3 张（staff / balance_log / purchase_shortage） |
+| 基础表 | 22 | 书目 9 张（含供应商）、客户 2 张、业务 5 张、发货 2 张、新增 4 张（staff / balance_log / purchase_shortage / cart_item） |
 | 视图 | 8 | Web 端查询优先用视图 |
 | 存储过程 | 19 | 写操作必须走过程，不要自己拼 INSERT / UPDATE / DELETE |
 | 触发器 | 10 | 金额、折扣、库存、缺书去重都在库里完成 |
@@ -218,3 +218,4 @@ CALL p_supply_upsert(...);  -- 供货价与到货周期
 | v2.1 | 2026-12-10 | 补 3 个金额同步触发器（UPDATE/DELETE）；演示数据 12 书 / 4 客户 / 3 订单；清理空采购单 |
 | v2.2 | 2026-12-10 | 新增 8 个增删改存储过程：p_book_add/update/delete、p_stock_adjust、p_supplier_add/update/delete、p_supply_upsert |
 | v2.3 | 2026-12-11 | 新增 p_book_authors_set、p_book_keywords_set（整体替换，JSON 数组）、p_supply_delete（单条供货关系） |
+| v2.4 | 2026-12-12 | 新增 cart_item 购物车表，Web 端购物车改为数据库存储、跨登录保留 |

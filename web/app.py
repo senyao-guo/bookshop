@@ -38,9 +38,21 @@ def login_required(fn):
     return wrapper
 
 
+def cart_count_for(customer_id):
+    if not customer_id:
+        return 0
+    try:
+        row = query_one(
+            "SELECT IFNULL(SUM(quantity), 0) AS cnt FROM cart_item WHERE customer_id=%s",
+            (customer_id,),
+        )
+    except Exception:  # 兼容还没跑 11_cart.sql 的旧库
+        return 0
+    return int(row["cnt"]) if row else 0
+
+
 @app.context_processor
 def inject_globals():
-    cart = session.get("cart", {})
     customer = None
     if session.get("customer_id"):
         customer = {
@@ -48,7 +60,7 @@ def inject_globals():
             "name": session.get("customer_name", ""),
         }
     return {
-        "cart_count": sum(cart.values()),
+        "cart_count": cart_count_for(session.get("customer_id")),
         "current_customer": customer,
         "status_class": STATUS_CLASS,
     }
@@ -141,21 +153,24 @@ def detail(book_no):
 @app.route("/cart")
 @login_required
 def cart():
+    rows = query_all(
+        "SELECT c.book_no, c.quantity, v.title, v.price, v.stock "
+        "  FROM cart_item c JOIN v_book_info v ON v.book_no = c.book_no "
+        " WHERE c.customer_id = %s ORDER BY c.added_at, c.book_no",
+        (session["customer_id"],),
+    )
     items, total = [], 0.0
-    for book_no, qty in session.get("cart", {}).items():
-        row = query_one(
-            "SELECT book_no, title, price, stock FROM v_book_info WHERE book_no=%s", (book_no,)
-        )
-        if row:
-            subtotal = float(row["price"]) * qty
-            total += subtotal
-            row = dict(row)
-            row["qty"] = qty
-            row["subtotal"] = subtotal
-            items.append(row)
+    for row in rows:
+        qty = int(row["quantity"])
+        subtotal = float(row["price"]) * qty
+        total += subtotal
+        item = dict(row)
+        item["qty"] = qty
+        item["subtotal"] = subtotal
+        items.append(item)
     customer = query_one(
-        "SELECT address FROM customer WHERE customer_id=%s", (session.get("customer_id"),)
-    ) if session.get("customer_id") else None
+        "SELECT address FROM customer WHERE customer_id=%s", (session["customer_id"],)
+    )
     return render_template("cart.html", items=items, total=total, customer=customer)
 
 
@@ -173,9 +188,12 @@ def cart_add():
     if not query_one("SELECT 1 FROM book WHERE book_no=%s", (book_no,)):
         flash("图书不存在", "warn")
         return redirect(url_for("books"))
-    cart = session.get("cart", {})
-    cart[book_no] = min(cart.get(book_no, 0) + qty, 99)
-    session["cart"] = cart
+
+    execute(
+        "INSERT INTO cart_item(customer_id, book_no, quantity) VALUES (%s, %s, %s) "
+        "ON DUPLICATE KEY UPDATE quantity = LEAST(quantity + %s, 99)",
+        (session["customer_id"], book_no, qty, qty),
+    )
     flash("已加入购物车", "ok")
     return redirect(url_for("cart"))
 
@@ -183,26 +201,36 @@ def cart_add():
 @app.route("/cart/update", methods=["POST"])
 @login_required
 def cart_update():
-    cart = session.get("cart", {})
-    for book_no in list(cart):
+    customer_id = session["customer_id"]
+    rows = query_all(
+        "SELECT book_no FROM cart_item WHERE customer_id=%s", (customer_id,)
+    )
+    for row in rows:
+        book_no = row["book_no"]
         try:
-            qty = int(request.form.get(f"qty_{book_no}", cart[book_no]))
+            qty = int(request.form.get(f"qty_{book_no}", 1))
         except ValueError:
-            qty = cart[book_no]
+            continue
         if qty <= 0:
-            cart.pop(book_no, None)
+            execute(
+                "DELETE FROM cart_item WHERE customer_id=%s AND book_no=%s",
+                (customer_id, book_no),
+            )
         else:
-            cart[book_no] = min(qty, 99)
-    session["cart"] = cart
+            execute(
+                "UPDATE cart_item SET quantity=%s WHERE customer_id=%s AND book_no=%s",
+                (min(qty, 99), customer_id, book_no),
+            )
     return redirect(url_for("cart"))
 
 
 @app.route("/cart/remove/<book_no>")
 @login_required
 def cart_remove(book_no):
-    cart = session.get("cart", {})
-    cart.pop(book_no, None)
-    session["cart"] = cart
+    execute(
+        "DELETE FROM cart_item WHERE customer_id=%s AND book_no=%s",
+        (session["customer_id"], book_no),
+    )
     return redirect(url_for("cart"))
 
 
@@ -210,8 +238,12 @@ def cart_remove(book_no):
 @app.route("/checkout", methods=["POST"])
 @login_required
 def checkout():
-    cart = session.get("cart", {})
-    if not cart:
+    customer_id = session["customer_id"]
+    rows = query_all(
+        "SELECT book_no, quantity FROM cart_item WHERE customer_id=%s ORDER BY added_at, book_no",
+        (customer_id,),
+    )
+    if not rows:
         flash("购物车是空的", "warn")
         return redirect(url_for("cart"))
     address = request.form.get("address", "").strip()
@@ -219,12 +251,14 @@ def checkout():
         flash("请填写收货地址", "warn")
         return redirect(url_for("cart"))
     try:
-        order_no = create_order(session["customer_id"], address, list(cart.items()))
+        order_no = create_order(
+            customer_id, address, [(r["book_no"], r["quantity"]) for r in rows]
+        )
     except Exception as exc:  # noqa: BLE001
         app.logger.exception("create order failed")
         flash(f"下单失败：{exc}", "warn")
         return redirect(url_for("cart"))
-    session["cart"] = {}
+    execute("DELETE FROM cart_item WHERE customer_id=%s", (customer_id,))
     flash(f"下单成功，订单号 {order_no}", "ok")
     return redirect(url_for("order_detail", order_no=order_no))
 
@@ -241,7 +275,7 @@ def login():
         if row and row["password"] == sha256(pwd):
             session["customer_id"] = row["customer_id"]
             session["customer_name"] = row["name"]
-            session["cart"] = {}
+            session.pop("cart", None)
             flash(f"欢迎回来，{row['name']}", "ok")
             nxt = request.form.get("next") or request.args.get("next") or url_for("index")
             if not nxt.startswith("/"):

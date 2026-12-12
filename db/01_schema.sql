@@ -247,3 +247,19 @@ CREATE TABLE purchase_shortage (
     CONSTRAINT fk_ps_po     FOREIGN KEY (po_no)       REFERENCES purchase_order(po_no),
     CONSTRAINT fk_ps_short  FOREIGN KEY (shortage_id) REFERENCES shortage(shortage_id)
 ) ENGINE = InnoDB COMMENT = '采购单与缺书记录的关联';
+
+/* 17. 购物车（新增）：跨登录保留，按客户 + 书号唯一 */
+CREATE TABLE cart_item (
+    customer_id VARCHAR(20) NOT NULL COMMENT '客户',
+    book_no     VARCHAR(20) NOT NULL COMMENT '书号',
+    quantity    INT NOT NULL DEFAULT 1 COMMENT '数量',
+    added_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '加入时间',
+    updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (customer_id, book_no),
+    CONSTRAINT ck_cart_qty  CHECK (quantity > 0),
+    CONSTRAINT fk_cart_cust FOREIGN KEY (customer_id) REFERENCES customer(customer_id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_cart_book FOREIGN KEY (book_no) REFERENCES book(book_no)
+        ON DELETE CASCADE
+) ENGINE = InnoDB COMMENT = '购物车';

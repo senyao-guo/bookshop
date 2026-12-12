@@ -7,14 +7,15 @@
 ```
 bookshop/
 ├─ db/                  数据库脚本（A 维护）
-│  ├─ 01_schema.sql     建库建表（21 张，含 3 张新增表）
+│  ├─ 01_schema.sql     建库建表（22 张，含 3 张新增表 + 购物车）
 │  ├─ 02_views.sql      视图（8 个）
 │  ├─ 03_procedures.sql 核心存储过程（8 个）
 │  ├─ 04_triggers.sql   触发器（10 个）
 │  ├─ 05_seed.sql       演示数据（信用等级、员工、书目、订单等）
 │  ├─ 09_crud_procs.sql 图书/库存/供应商增删改（8 个，A 提供）
 │  ├─ 10_book_ext_procs.sql 作者/关键字/供货关系（3 个，A 提供）
-│  ├─ CHANGELOG.md      v1 → v2.3 变更记录
+│  ├─ 11_cart.sql       购物车表（跨登录保留）
+│  ├─ CHANGELOG.md      v1 → v2.4 变更记录
 │  ├─ tests/verify_v2.sql  v2 回归验证
 │  └─ extract_sql.py    从需求 docx 抽取 SQL 的辅助脚本
 ├─ docs/
@@ -49,9 +50,10 @@ mysql -uroot -p < db/04_triggers.sql
 mysql -uroot -p < db/05_seed.sql
 mysql -uroot -p < db/09_crud_procs.sql
 mysql -uroot -p < db/10_book_ext_procs.sql
+mysql -uroot -p < db/11_cart.sql
 ```
 
-> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2.3 共 21 张表、8 视图、19 过程、10 触发器。
+> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2.4 共 22 张表、8 视图、19 过程、10 触发器。
 > 09/10 必须在 03 之后执行（会 DROP/CREATE 同名过程）。
 
 Web 端使用独立数据库账号 `bookshop`（仅 `bookshop.*` 权限），不要用 root 连接应用。

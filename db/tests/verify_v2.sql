@@ -13,7 +13,7 @@ SELECT '0 对象数量' AS step,
        (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='bookshop') AS triggers,
        (SELECT COUNT(*) FROM credit_level) AS credit_levels,
        (SELECT COUNT(*) FROM staff) AS staffs;
-/* 期望：21 表 / 8 视图 / 19 过程 / 10 触发器 / 5 等级 / 3 员工 */
+/* 期望：22 表 / 8 视图 / 19 过程 / 10 触发器 / 5 等级 / 3 员工 */
 
 /* 1. 正常发货：余额、累计消费、流水、库存、状态 */
 INSERT INTO customer(customer_id,password,name,balance,credit_level,total_buy)
@@ -197,3 +197,14 @@ SELECT '12.6 删除供应商' AS step, @msg AS msg;
 CALL p_book_delete('TEST0001',@msg);
 SELECT '12.7 删除图书' AS step, @msg AS msg,
        (SELECT COUNT(*) FROM book WHERE book_no='TEST0001') AS book_cnt;
+
+/* 13. 购物车表（跨登录保留） */
+INSERT INTO cart_item(customer_id, book_no, quantity)
+VALUES('zhangwei','9787111111111',2)
+ON DUPLICATE KEY UPDATE quantity = 2;
+SELECT '13.1 购物车写入' AS step,
+       (SELECT quantity FROM cart_item WHERE customer_id='zhangwei' AND book_no='9787111111111') AS qty,
+       (SELECT COUNT(*) FROM cart_item WHERE customer_id='zhangwei') AS rows_cnt;
+DELETE FROM cart_item WHERE customer_id='zhangwei';
+SELECT '13.2 购物车清理' AS step,
+       (SELECT COUNT(*) FROM cart_item WHERE customer_id='zhangwei') AS rows_cnt;
