@@ -13,7 +13,7 @@ SELECT '0 对象数量' AS step,
        (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='bookshop') AS triggers,
        (SELECT COUNT(*) FROM credit_level) AS credit_levels,
        (SELECT COUNT(*) FROM staff) AS staffs;
-/* 期望：22 表 / 8 视图 / 20 过程 / 10 触发器 / 5 等级 / 3 员工 */
+/* 期望：23 表 / 8 视图 / 21 过程 / 13 触发器 / 5 等级 / 3 员工 */
 
 /* 1. 正常发货：余额、累计消费、流水、库存、状态 */
 INSERT INTO customer(customer_id,password,name,balance,credit_level,total_buy)
@@ -107,12 +107,13 @@ SELECT '7.1 生成采购单' AS step, @po1 AS po1, @po2 AS po2,
 
 CALL p_receive_purchase(@po1, @r1);
 
+/* v2.7 起，到货会删除该书缺书记录（不再置“已解决”） */
 SELECT '7.2 到货处理' AS step, @r1 AS msg,
        (SELECT status FROM purchase_order WHERE po_no=@po1) AS po_status,
        (SELECT stock FROM book WHERE book_no='9787111111113') AS stock113,
        (SELECT stock FROM book WHERE book_no='9787111111112') AS stock112,
-       (SELECT status FROM shortage WHERE book_no='9787111111113') AS sh113,
-       (SELECT status FROM shortage WHERE book_no='9787111111112') AS sh112;
+       (SELECT COUNT(*) FROM shortage WHERE book_no IN ('9787111111113','9787111111112')) AS shortage_cnt,
+       (SELECT COUNT(*) FROM purchase_shortage WHERE po_no=@po1) AS po_links;
 
 CALL p_receive_purchase(@po1, @r2);  -- 重复到货应报错
 CALL p_generate_purchase(4, @po4);   -- 已无可采缺书，应报错
@@ -247,3 +248,30 @@ DELETE FROM order_item WHERE order_no IN ('PAY-V1','PAY-V2');
 DELETE FROM orders WHERE order_no IN ('PAY-V1','PAY-V2');
 DELETE FROM customer WHERE customer_id='paytest2';
 DELETE FROM book WHERE book_no='PAYTEST2';
+
+/* 15. 库存流水 + 分次发货（v2.6） */
+INSERT INTO orders(order_no,customer_id,ship_address,status)
+VALUES('V-P1','vtest2','分次发货地址','待付款');
+INSERT INTO order_item(order_no,book_no,quantity) VALUES('V-P1','9787111111111',2);
+
+CALL p_ship_partial('V-P1','[{"book_no":"9787111111111","quantity":1}]',@sp1);
+SELECT '15.1 部分发货' AS step, @sp1 AS msg,
+       (SELECT status FROM orders WHERE order_no='V-P1') AS status,
+       (SELECT IFNULL(SUM(quantity),0) FROM shipment_item si JOIN shipment s ON s.ship_no=si.ship_no
+         WHERE s.order_no='V-P1') AS shipped,
+       (SELECT stock FROM book WHERE book_no='9787111111111') AS stock,
+       (SELECT COUNT(*) FROM stock_log WHERE book_no='9787111111111' AND change_qty=-1) AS log_cnt;
+
+CALL p_ship_partial('V-P1','[{"book_no":"9787111111111","quantity":1}]',@sp2);
+SELECT '15.2 全部发完' AS step, @sp2 AS msg,
+       (SELECT status FROM orders WHERE order_no='V-P1') AS status,
+       (SELECT IFNULL(SUM(quantity),0) FROM shipment_item si JOIN shipment s ON s.ship_no=si.ship_no
+         WHERE s.order_no='V-P1') AS shipped,
+       (SELECT stock FROM book WHERE book_no='9787111111111') AS stock;
+
+/* 清理分次发货测试数据 */
+DELETE FROM shipment_item WHERE ship_no IN (SELECT ship_no FROM shipment WHERE order_no='V-P1');
+DELETE FROM shipment WHERE order_no='V-P1';
+DELETE FROM balance_log WHERE order_no='V-P1';
+DELETE FROM order_item WHERE order_no='V-P1';
+DELETE FROM orders WHERE order_no='V-P1';

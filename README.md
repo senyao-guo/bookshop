@@ -7,7 +7,7 @@
 ```
 bookshop/
 ├─ db/                  数据库脚本（A 维护）
-│  ├─ 01_schema.sql     建库建表（22 张，含 3 张新增表 + 购物车）
+│  ├─ 01_schema.sql     建库建表（22 张核心表；13 再加 stock_log）
 │  ├─ 02_views.sql      视图（8 个）
 │  ├─ 03_procedures.sql 核心存储过程（8 个）
 │  ├─ 04_triggers.sql   触发器（10 个）
@@ -16,7 +16,9 @@ bookshop/
 │  ├─ 10_book_ext_procs.sql 作者/关键字/供货关系（3 个，A 提供）
 │  ├─ 11_cart.sql       购物车表（跨登录保留）
 │  ├─ 12_pay_order.sql  下单即付款（p_pay_order + 发货/取消退款）
-│  ├─ CHANGELOG.md      v1 → v2.5 变更记录
+│  ├─ 13_db_enhance.sql 库存流水、分次发货、防 UPDATE 绕过
+│  ├─ 14_shortage_delete.sql 到货删除缺书记录（覆盖入库/到货过程）
+│  ├─ CHANGELOG.md      v1 → v2.7 变更记录
 │  ├─ tests/verify_v2.sql  v2 回归验证
 │  └─ extract_sql.py    从需求 docx 抽取 SQL 的辅助脚本
 ├─ docs/
@@ -45,20 +47,23 @@ bookshop/
 
 ```powershell
 mysql -uroot -p < db/01_schema.sql
-mysql -uroot -p < db/02_views.sql
-mysql -uroot -p < db/03_procedures.sql
-mysql -uroot -p < db/04_triggers.sql
-mysql -uroot -p < db/05_seed.sql
-mysql -uroot -p < db/09_crud_procs.sql
-mysql -uroot -p < db/10_book_ext_procs.sql
-mysql -uroot -p < db/11_cart.sql
-mysql -uroot -p < db/12_pay_order.sql
+mysql -uroot -p < db/00_user.sql
+mysql -uroot -p bookshop < db/02_views.sql
+mysql -uroot -p bookshop < db/03_procedures.sql
+mysql -uroot -p bookshop < db/04_triggers.sql
+mysql -uroot -p bookshop < db/05_seed.sql
+mysql -uroot -p bookshop < db/09_crud_procs.sql
+mysql -uroot -p bookshop < db/10_book_ext_procs.sql
+mysql -uroot -p bookshop < db/11_cart.sql
+mysql -uroot -p bookshop < db/12_pay_order.sql
+mysql -uroot -p bookshop < db/13_db_enhance.sql
+mysql -uroot -p bookshop < db/14_shortage_delete.sql
 ```
 
-> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2.5 共 22 张表、8 视图、20 过程、10 触发器。
-> 09/10 必须在 03 之后执行（会 DROP/CREATE 同名过程）。
+> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2.7 共 23 张表、8 视图、21 过程、13 触发器。
+> 09/10 必须在 03 之后执行；11~14 不带 `USE`，必须像上面这样显式指定 `bookshop` 库，**不要**在别的库上试跑。
 
-Web 端使用独立数据库账号 `bookshop`（仅 `bookshop.*` 权限），不要用 root 连接应用。
+Web 端使用独立数据库账号 `bookshop`（密码 `Bookshop@123`，仅 `bookshop.*` 权限），不要用 root 连接应用。账号可用 `db/00_user.sql` 创建；正式环境用环境变量 `BOOKSHOP_DB_PASSWORD` 覆盖密码。
 
 员工演示账号（`staff` 表，密码均为 `123456`）：`admin`（管理员）、`keeper`（库管）、`service`（客服）。Qt 已接入：staff 登录、订单发货、采购生成与到货、余额调整；供应商页只读。
 

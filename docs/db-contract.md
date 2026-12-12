@@ -4,16 +4,16 @@
 
 - 数据库：`bookshop`，MySQL 8.0.46，`utf8mb4`
 - 连接：ODBC/JDBC 均可，账号 `root`（本机），字符集务必 `utf8mb4`
-- 版本：v2.5（2026-12-12，支持下单即付款 p_pay_order，发货不重复扣款，取消自动退款）
+- 版本：v2.7（2026-12-12，库存流水、分次发货、到货删除缺书记录）
 
 ## 一、对象总览
 
 | 类别 | 数量 | 说明 |
 |---|---:|---|
-| 基础表 | 22 | 书目 9 张（含供应商）、客户 2 张、业务 5 张、发货 2 张、新增 4 张（staff / balance_log / purchase_shortage / cart_item） |
+| 基础表 | 23 | 书目 9 张（含供应商）、客户 2 张、业务 5 张、发货 2 张、新增 5 张（staff / balance_log / purchase_shortage / cart_item / stock_log） |
 | 视图 | 8 | Web 端查询优先用视图 |
-| 存储过程 | 20 | 写操作必须走过程，不要自己拼 INSERT / UPDATE / DELETE |
-| 触发器 | 10 | 金额、折扣、库存、缺书去重都在库里完成 |
+| 存储过程 | 21 | 写操作必须走过程，不要自己拼 INSERT / UPDATE / DELETE |
+| 触发器 | 13 | 金额、折扣、库存、缺书去重、库存流水、作者/关键字 UPDATE 防绕过 |
 
 ## 二、视图（Web 端主要查询入口）
 
@@ -38,6 +38,7 @@
 | `p_receive_purchase` | `(p_po_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 单不存在 / 状态不是“已下单” |
 | `p_pay_order` | `(p_order_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 订单不存在 / 状态不允许 / 无明细 / 库存不足 / 余额不足 |
 | `p_ship_order` | `(p_order_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 订单不存在 / 状态不允许 / 无明细 / 重复发货 / 库存不足 / 余额不足 |
+| `p_ship_partial` | `(p_order_no, p_json TEXT, OUT p_msg VARCHAR(80))` | JSON 明细分次发货；超出订单量/库存不足会报错 |
 | `p_cancel_order` | `(p_order_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 订单不存在 / 状态不允许；已付款订单自动退款 |
 | `p_add_balance` | `(p_customer_id, p_amount, p_memo, OUT p_msg)` | 客户不存在 / 金额为 0 |
 | `p_adjust_credit` | `()` | — |
@@ -147,8 +148,6 @@ CALL p_pay_order('O20261210003', @msg);
 
 ### 4. 充值 / 调整余额
 
-### 4. 充值 / 调整余额
-
 ```sql
 CALL p_add_balance('C1002', 200.00, '网银充值', @msg);
 ```
@@ -163,6 +162,7 @@ VALUES ('9787111111111', '书名', 1, '顾客请求', 'C1002');
 - `source` 取值：`直接登记` / `库存下限` / `顾客请求`
 - **不要给 `active_book_no` 赋值**，它是生成列，写了会报错
 - 同一书号已有未解决记录时会返回 **1062**，前端提示“已登记过，请等待到货”即可
+- v2.7 起，`p_stock_in` / `p_receive_purchase` 到货后会**删除**该书的缺书记录（不再置“已解决”），因此 Web 列表里记录会直接消失，这是预期行为
 
 ### 6. 管理员端的增删改
 
@@ -233,3 +233,5 @@ CALL p_supply_upsert(...);  -- 供货价与到货周期
 | v2.3 | 2026-12-11 | 新增 p_book_authors_set、p_book_keywords_set（整体替换，JSON 数组）、p_supply_delete（单条供货关系） |
 | v2.4 | 2026-12-12 | 新增 cart_item 购物车表，Web 端购物车改为数据库存储、跨登录保留 |
 | v2.5 | 2026-12-12 | 新增 p_pay_order（下单即付款）；p_ship_order 对已付款订单不重复扣款；p_cancel_order 自动退款；balance_log 增加“订单支付” |
+| v2.6 | 2026-12-12 | 新增 stock_log、p_ship_partial、作者/关键字 UPDATE 防绕过触发器 |
+| v2.7 | 2026-12-12 | 到货删除缺书记录（覆盖 p_stock_in / p_receive_purchase） |

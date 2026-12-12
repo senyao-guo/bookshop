@@ -1,6 +1,4 @@
-USE bookshop;
-
-/* 购物车（跨登录保留）：按客户 + 书号唯一 */
+/* 购物车（跨登录保留）：按客户 + 书号唯一；执行时用 -D bookshop 指定库 */
 CREATE TABLE IF NOT EXISTS cart_item (
     customer_id VARCHAR(20) NOT NULL COMMENT '客户',
     book_no     VARCHAR(20) NOT NULL COMMENT '书号',

@@ -1,7 +1,6 @@
-USE bookshop;
-
 /* v2.5：下单即付款，以及配套的发货/取消逻辑
    执行顺序：在 03_procedures.sql 之后执行（会覆盖 p_ship_order / p_cancel_order）
+   执行时用 -D bookshop 指定库，脚本本身不写 USE，避免误写正式库。
 */
 
 /* 余额流水增加“订单支付”类型 */
