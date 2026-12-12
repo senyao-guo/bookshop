@@ -43,7 +43,7 @@
     </form>
     {% else %}
       <div class="buy-form">
-        <a class="btn" href="{{ url_for('shortage') }}">登记缺书</a>
+        <a class="btn" href="{{ url_for('shortage', book_no=book.book_no, title=book.title, pub_name=book.pub_name) }}">登记缺书</a>
         <span class="muted">到货后我们会通知你</span>
       </div>
     {% endif %}

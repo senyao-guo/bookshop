@@ -348,3 +348,14 @@ h1, h2, h3 { font-family: "Noto Serif SC", "Songti SC", SimSun, serif; font-weig
   .brand { font-size: 21px; }
   .banner { flex-direction: column; align-items: flex-start; }
 }
+
+/* 充值金额输入框：隐藏 number 的上下调按钮 */
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.no-spinner {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

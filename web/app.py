@@ -498,7 +498,19 @@ def shortage():
         " ORDER BY s.reg_date DESC, s.shortage_id DESC LIMIT 20"
     )
     suppliers = query_all("SELECT supplier_id, supplier_name FROM supplier ORDER BY supplier_id")
-    return render_template("shortage.html", rows=rows, suppliers=suppliers)
+    if request.method == "POST":
+        prefill = {
+            "book_no": request.form.get("book_no", ""),
+            "title": request.form.get("book_title", ""),
+            "pub_name": request.form.get("pub_name", ""),
+        }
+    else:
+        prefill = {
+            "book_no": request.args.get("book_no", "").strip(),
+            "title": request.args.get("title", "").strip(),
+            "pub_name": request.args.get("pub_name", "").strip(),
+        }
+    return render_template("shortage.html", rows=rows, suppliers=suppliers, prefill=prefill)
 
 
 if __name__ == "__main__":

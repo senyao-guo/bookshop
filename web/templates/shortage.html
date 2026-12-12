@@ -13,14 +13,14 @@
     <h2>登记一本缺书</h2>
     <form method="post" action="{{ url_for('shortage') }}">
       <label>书号（已知时填写）
-        <input type="text" name="book_no" maxlength="20" placeholder="例如 9787111111113">
+        <input type="text" name="book_no" maxlength="20" value="{{ prefill.book_no }}" placeholder="例如 9787111111113">
       </label>
       <label>书名
-        <input type="text" name="book_title" maxlength="120" placeholder="未知书号时必填">
+        <input type="text" name="book_title" maxlength="120" value="{{ prefill.title }}" placeholder="未知书号时必填">
       </label>
       <div class="form-row">
         <label>出版社
-          <input type="text" name="pub_name" maxlength="60">
+          <input type="text" name="pub_name" maxlength="60" value="{{ prefill.pub_name }}">
         </label>
         <label>数量
           <input type="number" name="quantity" value="1" min="1" max="999">
