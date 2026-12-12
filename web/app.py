@@ -258,8 +258,19 @@ def checkout():
         app.logger.exception("create order failed")
         flash(f"下单失败：{exc}", "warn")
         return redirect(url_for("cart"))
+
+    try:
+        call_proc_msg("CALL p_pay_order(%s, @msg)", (order_no,))
+    except Exception as exc:  # noqa: BLE001
+        # 支付失败：撤掉刚创建的订单，购物车保留
+        execute("DELETE FROM order_item WHERE order_no=%s", (order_no,))
+        execute("DELETE FROM orders WHERE order_no=%s", (order_no,))
+        app.logger.exception("pay order failed")
+        flash(f"支付失败：{exc}", "warn")
+        return redirect(url_for("cart"))
+
     execute("DELETE FROM cart_item WHERE customer_id=%s", (customer_id,))
-    flash(f"下单成功，订单号 {order_no}", "ok")
+    flash(f"下单并付款成功，订单号 {order_no}", "ok")
     return redirect(url_for("order_detail", order_no=order_no))
 
 
@@ -443,7 +454,7 @@ def order_detail(order_no):
 @login_required
 def cancel_order(order_no):
     order = query_one(
-        "SELECT customer_id, status FROM orders WHERE order_no=%s", (order_no,)
+        "SELECT customer_id, status, paid_amount FROM orders WHERE order_no=%s", (order_no,)
     )
     if not order or order["customer_id"] != session["customer_id"]:
         flash("订单不存在", "warn")
@@ -458,7 +469,11 @@ def cancel_order(order_no):
         app.logger.exception("cancel order failed")
         flash(f"取消失败：{exc}", "warn")
     else:
-        flash(msg or "订单已取消", "ok")
+        refund = float(order["paid_amount"] or 0)
+        if refund > 0:
+            flash(f"{msg or '订单已取消'}，退款 ¥{refund:.2f} 已退回余额", "ok")
+        else:
+            flash(msg or "订单已取消", "ok")
     return redirect(url_for("order_detail", order_no=order_no))
 
 

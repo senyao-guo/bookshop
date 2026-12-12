@@ -73,16 +73,21 @@ r = client.post(
 )
 text = r.get_data(as_text=True)
 print(f"{r.status_code}  POST /checkout")
-assert "下单成功" in text, text[:500]
+assert "下单并付款成功" in text, text[:500]
 import re
 order_no = re.search(r"订单号 (O\d+)", text).group(1)
 print("created order:", order_no)
 
-# 清理测试订单
-from db import connect
+# 清理测试订单：先取消退款，再删流水/明细/订单
+from db import call_proc_msg, connect
+try:
+    call_proc_msg("CALL p_cancel_order(%s, @msg)", (order_no,))
+except Exception:  # noqa: BLE001
+    pass
 conn = connect()
 try:
     with conn.cursor() as cur:
+        cur.execute("DELETE FROM balance_log WHERE order_no=%s", (order_no,))
         cur.execute("DELETE FROM order_item WHERE order_no=%s", (order_no,))
         cur.execute("DELETE FROM orders WHERE order_no=%s", (order_no,))
     conn.commit()

@@ -4,7 +4,7 @@
 
 - 数据库：`bookshop`，MySQL 8.0.46，`utf8mb4`
 - 连接：ODBC/JDBC 均可，账号 `root`（本机），字符集务必 `utf8mb4`
-- 版本：v2.4（2026-12-12，新增购物车表 cart_item，支持跨登录保留）
+- 版本：v2.5（2026-12-12，支持下单即付款 p_pay_order，发货不重复扣款，取消自动退款）
 
 ## 一、对象总览
 
@@ -12,7 +12,7 @@
 |---|---:|---|
 | 基础表 | 22 | 书目 9 张（含供应商）、客户 2 张、业务 5 张、发货 2 张、新增 4 张（staff / balance_log / purchase_shortage / cart_item） |
 | 视图 | 8 | Web 端查询优先用视图 |
-| 存储过程 | 19 | 写操作必须走过程，不要自己拼 INSERT / UPDATE / DELETE |
+| 存储过程 | 20 | 写操作必须走过程，不要自己拼 INSERT / UPDATE / DELETE |
 | 触发器 | 10 | 金额、折扣、库存、缺书去重都在库里完成 |
 
 ## 二、视图（Web 端主要查询入口）
@@ -36,8 +36,9 @@
 | `p_check_min_stock` | `()` | — |
 | `p_generate_purchase` | `(p_supplier_id INT, OUT p_po_no VARCHAR(20))` | 供应商不存在 / 没有可采缺书 |
 | `p_receive_purchase` | `(p_po_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 单不存在 / 状态不是“已下单” |
+| `p_pay_order` | `(p_order_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 订单不存在 / 状态不允许 / 无明细 / 库存不足 / 余额不足 |
 | `p_ship_order` | `(p_order_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 订单不存在 / 状态不允许 / 无明细 / 重复发货 / 库存不足 / 余额不足 |
-| `p_cancel_order` | `(p_order_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 订单不存在 / 状态不允许 |
+| `p_cancel_order` | `(p_order_no VARCHAR(20), OUT p_msg VARCHAR(40))` | 订单不存在 / 状态不允许；已付款订单自动退款 |
 | `p_add_balance` | `(p_customer_id, p_amount, p_memo, OUT p_msg)` | 客户不存在 / 金额为 0 |
 | `p_adjust_credit` | `()` | — |
 | `p_book_authors_set` | `(book_no, json_array, OUT msg)` | 整体设置作者（≤4，含顺序） |
@@ -126,6 +127,7 @@ INSERT INTO order_item(order_no, book_no, quantity) VALUES ('O20261210003', '978
 CALL p_ship_order('O20261210003', @msg);
 ```
 过程内部完成：状态校验 → 明细非空 → 防重复 → 库存预检 → 扣余额 → 累加 `total_buy` → 写 `balance_log` → 生成发货单和明细 → 扣库存。
+已付款订单（`paid_amount >= total_amount`）发货时跳过扣款，只生成发货单；发货单金额恒为订单总额。
 **不要**在应用层再扣一次库存或余额。
 
 ### 3. 取消订单
@@ -133,6 +135,17 @@ CALL p_ship_order('O20261210003', @msg);
 ```sql
 CALL p_cancel_order('O20261210003', @msg);   -- 只有“待付款/已付款”可取消
 ```
+已付款订单取消时自动把 `paid_amount` 退回余额、写“退款”流水、回退 `total_buy`，应用层不要再手工加钱。
+
+### 3.5 下单支付（v2.5 新增）
+
+```sql
+CALL p_pay_order('O20261210003', @msg);
+```
+下单接口创建订单后立即调用：校验状态/明细/库存/余额 → 扣余额 → 订单转“已付款”、`paid_amount=total_amount` → 写“订单支付”流水。
+支付失败时过程抛异常，应用层负责删除刚创建的订单（购物车保留）。
+
+### 4. 充值 / 调整余额
 
 ### 4. 充值 / 调整余额
 
@@ -219,3 +232,4 @@ CALL p_supply_upsert(...);  -- 供货价与到货周期
 | v2.2 | 2026-12-10 | 新增 8 个增删改存储过程：p_book_add/update/delete、p_stock_adjust、p_supplier_add/update/delete、p_supply_upsert |
 | v2.3 | 2026-12-11 | 新增 p_book_authors_set、p_book_keywords_set（整体替换，JSON 数组）、p_supply_delete（单条供货关系） |
 | v2.4 | 2026-12-12 | 新增 cart_item 购物车表，Web 端购物车改为数据库存储、跨登录保留 |
+| v2.5 | 2026-12-12 | 新增 p_pay_order（下单即付款）；p_ship_order 对已付款订单不重复扣款；p_cancel_order 自动退款；balance_log 增加“订单支付” |

@@ -15,7 +15,8 @@ bookshop/
 │  ├─ 09_crud_procs.sql 图书/库存/供应商增删改（8 个，A 提供）
 │  ├─ 10_book_ext_procs.sql 作者/关键字/供货关系（3 个，A 提供）
 │  ├─ 11_cart.sql       购物车表（跨登录保留）
-│  ├─ CHANGELOG.md      v1 → v2.4 变更记录
+│  ├─ 12_pay_order.sql  下单即付款（p_pay_order + 发货/取消退款）
+│  ├─ CHANGELOG.md      v1 → v2.5 变更记录
 │  ├─ tests/verify_v2.sql  v2 回归验证
 │  └─ extract_sql.py    从需求 docx 抽取 SQL 的辅助脚本
 ├─ docs/
@@ -51,9 +52,10 @@ mysql -uroot -p < db/05_seed.sql
 mysql -uroot -p < db/09_crud_procs.sql
 mysql -uroot -p < db/10_book_ext_procs.sql
 mysql -uroot -p < db/11_cart.sql
+mysql -uroot -p < db/12_pay_order.sql
 ```
 
-> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2.4 共 22 张表、8 视图、19 过程、10 触发器。
+> `01_schema.sql` 开头会 `DROP DATABASE bookshop`，**已有数据请先备份**。v2.5 共 22 张表、8 视图、20 过程、10 触发器。
 > 09/10 必须在 03 之后执行（会 DROP/CREATE 同名过程）。
 
 Web 端使用独立数据库账号 `bookshop`（仅 `bookshop.*` 权限），不要用 root 连接应用。
@@ -70,6 +72,8 @@ cd web
 打开 <http://127.0.0.1:5077>。
 
 演示账号（密码均为 `123456`）：`zhangwei`、`lina`、`wangfang`、`liuqiang`。
+
+下单即付款：提交订单后调用 `p_pay_order` 从余额扣款，订单直接转为“已付款”；已付款订单取消时自动退款。
 
 数据库连接可用环境变量覆盖：`BOOKSHOP_DB_HOST`、`BOOKSHOP_DB_PORT`、`BOOKSHOP_DB_USER`、`BOOKSHOP_DB_PASSWORD`、`BOOKSHOP_DB_NAME`。
 

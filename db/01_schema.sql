@@ -227,7 +227,7 @@ CREATE TABLE balance_log (
     customer_id    VARCHAR(20) NOT NULL COMMENT '客户',
     change_amount  DECIMAL(10,2) NOT NULL COMMENT '变动金额（正=入账，负=扣款）',
     balance_after  DECIMAL(10,2) NOT NULL COMMENT '变动后余额',
-    type           ENUM('充值','发货扣款','退款','调整') NOT NULL COMMENT '变动类型',
+    type           ENUM('充值','订单支付','发货扣款','退款','调整') NOT NULL COMMENT '变动类型',
     order_no       VARCHAR(20) NULL COMMENT '关联订单（发货扣款时）',
     operator       VARCHAR(20) NULL COMMENT '操作员（书店端操作时）',
     memo           VARCHAR(60) NULL COMMENT '备注',

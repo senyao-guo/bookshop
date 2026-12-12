@@ -44,12 +44,12 @@
     <label>收货地址
       <textarea name="address" rows="2" required>{{ customer.address if customer else '' }}</textarea>
     </label>
-    <button class="btn" type="submit">提交订单</button>
-    <p class="muted small">提交后订单为“待付款”，付款后由书店发货。</p>
+    <button class="btn" type="submit">下单并付款</button>
+    <p class="muted small">提交后立即从账户余额扣款，订单状态为“已付款”，随后由书店发货。</p>
   </form>
   {% else %}
   <div class="checkout-form">
-    <a class="btn" href="{{ url_for('login', next=url_for('cart')) }}">登录后提交订单</a>
+    <a class="btn" href="{{ url_for('login', next=url_for('cart')) }}">登录后下单并付款</a>
   </div>
   {% endif %}
 </div>

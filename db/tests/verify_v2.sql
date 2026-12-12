@@ -13,7 +13,7 @@ SELECT '0 对象数量' AS step,
        (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='bookshop') AS triggers,
        (SELECT COUNT(*) FROM credit_level) AS credit_levels,
        (SELECT COUNT(*) FROM staff) AS staffs;
-/* 期望：22 表 / 8 视图 / 19 过程 / 10 触发器 / 5 等级 / 3 员工 */
+/* 期望：22 表 / 8 视图 / 20 过程 / 10 触发器 / 5 等级 / 3 员工 */
 
 /* 1. 正常发货：余额、累计消费、流水、库存、状态 */
 INSERT INTO customer(customer_id,password,name,balance,credit_level,total_buy)
@@ -208,3 +208,42 @@ SELECT '13.1 购物车写入' AS step,
 DELETE FROM cart_item WHERE customer_id='zhangwei';
 SELECT '13.2 购物车清理' AS step,
        (SELECT COUNT(*) FROM cart_item WHERE customer_id='zhangwei') AS rows_cnt;
+
+/* 14. 下单即付款：支付、发货不重复扣款、取消退款 */
+INSERT INTO customer(customer_id,password,name,balance,credit_level,total_buy)
+VALUES('paytest2','x','支付验证',1000.00,5,0.00);
+INSERT INTO book(book_no,title,pub_id,price,stock,min_stock)
+VALUES('PAYTEST2','支付验证书',1,100.00,10,2);
+
+INSERT INTO orders(order_no,customer_id,ship_address,status)
+VALUES('PAY-V1','paytest2','验证地址','待付款');
+INSERT INTO order_item(order_no,book_no,quantity) VALUES('PAY-V1','PAYTEST2',1);
+CALL p_pay_order('PAY-V1',@msg);
+SELECT '14.1 支付' AS step, @msg AS msg, status, paid_amount, total_amount,
+       (SELECT balance FROM customer WHERE customer_id='paytest2') AS balance
+  FROM orders WHERE order_no='PAY-V1';
+
+CALL p_ship_order('PAY-V1',@msg2);
+SELECT '14.2 已付款发货' AS step, @msg2 AS msg, status,
+       (SELECT balance FROM customer WHERE customer_id='paytest2') AS balance,
+       (SELECT amount FROM shipment WHERE order_no='PAY-V1') AS ship_amount
+  FROM orders WHERE order_no='PAY-V1';
+
+INSERT INTO orders(order_no,customer_id,ship_address,status)
+VALUES('PAY-V2','paytest2','验证地址','待付款');
+INSERT INTO order_item(order_no,book_no,quantity) VALUES('PAY-V2','PAYTEST2',1);
+CALL p_pay_order('PAY-V2',@msg3);
+CALL p_cancel_order('PAY-V2',@msg4);
+SELECT '14.3 取消退款' AS step, @msg3 AS pay_msg, @msg4 AS cancel_msg, status, paid_amount,
+       (SELECT balance FROM customer WHERE customer_id='paytest2') AS balance,
+       (SELECT COUNT(*) FROM balance_log WHERE order_no='PAY-V2' AND type='退款') AS refund_logs
+  FROM orders WHERE order_no='PAY-V2';
+
+/* 清理支付验证数据 */
+DELETE FROM shipment_item WHERE ship_no IN (SELECT ship_no FROM shipment WHERE order_no='PAY-V1');
+DELETE FROM shipment WHERE order_no='PAY-V1';
+DELETE FROM balance_log WHERE customer_id='paytest2';
+DELETE FROM order_item WHERE order_no IN ('PAY-V1','PAY-V2');
+DELETE FROM orders WHERE order_no IN ('PAY-V1','PAY-V2');
+DELETE FROM customer WHERE customer_id='paytest2';
+DELETE FROM book WHERE book_no='PAYTEST2';
